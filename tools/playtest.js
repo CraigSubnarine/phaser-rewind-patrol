@@ -102,7 +102,7 @@ const checkpointsFor = (route, plan) => route.flatMap((era, i) => [
 async function startRun(page, seed) {
   await page.evaluate(() => toMenu());
   await page.evaluate(() => __step(3));
-  await page.click('#main .primary');
+  await page.click('#playBtn');
   await page.fill('#seedInput', seed);
   await page.click('#story .primary');
   await page.evaluate(() => { __step(2); scene().tweens.getDelta = () => 1000 / 60; });
@@ -134,7 +134,7 @@ async function run(browser, name, options) {
   check(`${name}: main menu on load`, await visible(page, 'main'));
   await shot('1-menu');
 
-  await page.click('#main .primary');
+  await page.click('#playBtn');
   check(`${name}: Play opens the story with a seed`, (await visible(page, 'story')) && (await page.inputValue('#seedInput')).length === 6);
   await page.fill('#seedInput', seed1);
   await page.click('#story .primary');
@@ -904,6 +904,29 @@ async function run(browser, name, options) {
   await page.click('#end [data-action=menu]');
   check(`${name}: back to main menu`, await visible(page, 'main'));
 
+  // ---------- A saved run: leave the market, quit from pause, continue ----------
+  await page.evaluate(() => { store.set('rewind-run', null); startGame('SAVE01'); __step(3); __bot(`app.state === 'shop'`, 300); __shopBot(); __step(30); });
+  const saved = await page.evaluate(() => savedRun()?.run);
+  check(`${name}: leaving the market saves the run`, saved?.stage === 5 && Object.keys(saved.owned).length > 0, JSON.stringify(saved));
+  await page.click('#pauseBtn');
+  await page.click('#quitBtn');
+  check(`${name}: one tap on Main menu only asks`, await page.evaluate(() => app.state === 'paused' && document.getElementById('quitBtn').textContent.startsWith('Tap again')));
+  await page.click('#quitBtn');
+  await page.evaluate(() => __step(3));
+  const menu = await page.evaluate(() => ({ state: app.state, cont: document.getElementById('continueBtn').textContent, play: document.getElementById('playBtn').textContent }));
+  check(`${name}: the menu offers to continue it`, menu.state === 'menu' && (await visible(page, 'main')) && menu.cont.endsWith('wave 6') && menu.play === 'New patrol', JSON.stringify(menu));
+  await shot('10-continue');
+  await page.click('#continueBtn');
+  await page.evaluate(() => __step(3));
+  const back = await page.evaluate(() => { const s = scene(); return { stage: s.stage, coins: s.coins, score: s.score, owned: s.owned, pack: s.pack, seed: app.seed, road: (s.road.displayTexture ?? s.road.texture).key === s.E.road, companions: s.partners.length + s.drones.length }; });
+  check(`${name}: Continue starts the next wave with the same gear, money and score`, back.stage === 6 && back.seed === 'SAVE01' && back.road && back.coins === saved.coins && back.score === saved.score
+    && JSON.stringify(back.owned) === JSON.stringify(saved.owned) && JSON.stringify(back.pack) === JSON.stringify(saved.pack), JSON.stringify(back));
+  await page.evaluate(() => __step(60 * 4));
+  await shot('10-continued');
+  await page.evaluate(() => { const s = scene(); Object.assign(s, { hp: 1, shield: 0, invulnUntil: 0 }); s.P.armor = 0; s.hitPlayer(); });
+  check(`${name}: dying ends the saved run at once`, (await page.evaluate(() => savedRun())) === null);
+  await page.evaluate(() => { __step(120); toMenu(); __step(3); });
+
   if (name === 'phone') { // every army's lineup: grunt, sharpshooter, charger, heavy
     await page.evaluate(() => {
       document.getElementById('sheet')?.remove();
@@ -972,7 +995,7 @@ async function customSprites(browser) {
   await page.route('**/assets/sprites/vega0.png', r => r.fulfill({ path: path.join(templates, 'trex0.png') }));
   await page.goto(url);
   await page.waitForFunction(() => typeof scene === 'function' && !!scene(), null, { timeout: 15000 });
-  await page.click('#main .primary');
+  await page.click('#playBtn');
   await page.click('#story .primary');
   await page.waitForTimeout(1500);
   const r = await page.evaluate(() => {

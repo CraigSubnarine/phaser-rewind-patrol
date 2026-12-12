@@ -101,8 +101,23 @@ class Play extends Phaser.Scene {
     this.refreshStats();
     this.hp = this.P.maxHp;
     this.shield = this.P.shieldMax;
+    if (data.resume) return this.resumeRun(data.resume);
     updateItemBtn();
     this.startStage(1);
+  }
+
+  // A saved run (ui.js saveRun) picks up where you left the market: same gear, same shop rolls, next wave.
+  resumeRun(save) {
+    Object.assign(this, save.run);
+    this.rng.state(save.rng);
+    this.bonusRng.state(save.bonusRng);
+    this.refreshStats(); // the gear's stats and companions (it also caps hp and shield to them)
+    this.era = Math.floor((this.stage - 1) / STAGES_PER_ERA);
+    this.E = this.eraFor(this.era);
+    this.road.setTexture(this.E.road); // a mid-timeline level has no time jump to lay the road
+    this.cameras.main.setBackgroundColor(this.E.bg);
+    updateItemBtn();
+    this.afterShop();
   }
 
   // ----- Upgrades -----
@@ -1038,6 +1053,7 @@ class Play extends Phaser.Scene {
     this.cameras.main.shake(260, 0.012);
     this.updateHud();
     if (this.hp <= 0) {
+      dropRun(); // now, so pausing and quitting while Vega falls can't undo it
       this.player.disableBody(true, true);
       for (const pt of this.partners) pt.setVisible(false);
       this.sparks.explode(60, this.player.x, this.player.y);

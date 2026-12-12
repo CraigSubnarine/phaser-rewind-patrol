@@ -9,7 +9,7 @@ const settings = { sound: true, difficulty: 'normal', graphics: '3d', ...store.g
 if (!DIFFICULTY[settings.difficulty]) settings.difficulty = 'normal';
 const saveSettings = () => store.set('rewind-settings', settings);
 // A daily patrol always runs on Normal; any other run on the difficulty from Settings.
-const runDifficulty = () => (app.daily ? 'normal' : settings.difficulty);
+const runDifficulty = () => (app.daily ? 'normal' : app.runDiff ?? settings.difficulty); // a run keeps its own
 const bestKey = () => `rewind-best-${runDifficulty()}`;
 
 // ---------- Sound: tiny synth beeps and noise bursts, no audio files. ----------
@@ -49,19 +49,43 @@ const jingle = notes => notes.forEach((f, i) => setTimeout(() => beep(f, 90), i 
 const $ = id => document.getElementById(id);
 // The whole game is in one of these states; only 'playing' accepts game input.
 // 'menu' | 'story' | 'playing' | 'paused' | 'shop' | 'over' | 'won'
-const app = { state: 'menu', settingsFrom: 'main', seed: '', shop: null, daily: null }; // daily: today's board, during a daily patrol
+const app = { state: 'menu', settingsFrom: 'main', seed: '', shop: null, daily: null, runId: '', runDiff: null }; // daily: today's board, during a daily patrol
 let game;
 const scene = () => game?.scene.getScene('play');
 
 // A run seed decides the shop rolls, so the same seed plays out the same way. Letters that can't be misread.
 const randomSeed = () => Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
 
+// A run is saved each time you leave the market, so quitting or closing the game doesn't lose it. One slot, on this device.
+const RUN_FIELDS = ['stage', 'score', 'coins', 'hp', 'shield', 'charge', 'parts', 'endless', 'newBest', 'pack', 'packRows', 'bought', 'spent', 'owned'];
+const savedRun = () => { const r = store.get('rewind-run', null); return r?.run?.bought.every(id => UPGRADE[id]) ? r : null; };
+function saveRun(s) {
+  store.set('rewind-run', { id: app.runId, seed: app.seed, daily: app.daily, difficulty: runDifficulty(),
+    run: Object.fromEntries(RUN_FIELDS.map(k => [k, s[k]])), rng: s.rng.state(), bonusRng: s.bonusRng.state() });
+}
+const dropRun = () => { if (savedRun()?.id === app.runId) store.set('rewind-run', null); }; // this run is over
+function continueRun() {
+  const r = savedRun();
+  if (r) startGame(r.seed, r.daily, r);
+}
+// Main menu from pause: a second tap, then the score is posted. The run carries on from the last market.
+function quitRun(btn) {
+  const s = scene();
+  if (!btn.dataset.sure) {
+    btn.dataset.sure = '1';
+    btn.textContent = savedRun()?.id === app.runId ? 'Tap again: saved at the last market' : 'Tap again to quit (nothing saved yet)';
+    return;
+  }
+  if (s.score > 0) postRun(s.score);
+  toMenu();
+}
 // Show one menu screen (or none, while playing) and put keyboard focus on its main button.
 function showScreen(id) {
   $('ui').hidden = !id;
   for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
   if (id) $(id).scrollTop = 0; // a hidden screen keeps its scroll, so the market reopened at its bottom
-  if (id) $(id).querySelector('.primary, button')?.focus({ preventScroll: true });
+  if (id) $(id).querySelector('.primary:not([hidden]), button:not([hidden])')?.focus({ preventScroll: true });
+  if (id === 'pause') { delete $('quitBtn').dataset.sure; $('quitBtn').textContent = 'Main menu'; }
   updateItemBtn();
 }
 // The active-item button: shown while playing with an item, its bar fills as the item charges.
@@ -77,6 +101,12 @@ function updateItemBtn() {
 }
 function updateMainBest() {
   $('mainBest').textContent = `Best (${DIFFICULTY[settings.difficulty].label}): ${store.get(`rewind-best-${settings.difficulty}`, 0)}`;
+  const r = savedRun();
+  $('continueBtn').hidden = !r;
+  if (r) $('continueBtn').textContent = `Continue ${r.daily ? 'daily patrol' : 'patrol'} \u00B7 wave ${r.run.stage + 1}`;
+  $('playBtn').textContent = r ? 'New patrol' : 'Play';
+  $('playBtn').classList.toggle('primary', !r);
+  $('continueBtn').classList.toggle('primary', !!r); // the highlighted button is the one most players want
 }
 function buildText(s) {
   const items = Object.entries(s.owned).map(([id, n]) => UPGRADE[id].name + (n > 1 ? ` ${TIERS[n]}` : '') + (UPGRADE[id].active ? ' (active)' : ''));
@@ -124,13 +154,14 @@ const shapeHtml = u => `<span class="shape" style="--w:${SHAPES[u.shape][0].leng
 
 // Restarting the scene wipes every enemy, timer and tween from the last run in one go.
 // sys.resume first: a paused scene must be running again before it restarts.
-function restartScene(play) {
+function restartScene(play, resume) {
   scene().sys.resume();
-  scene().scene.restart({ play });
+  scene().scene.restart({ play, resume });
 }
 function toMenu() {
   app.state = 'menu';
   app.daily = null;
+  app.runDiff = null;
   restartScene(false);
   $('pauseBtn').hidden = true;
   updateMainBest();
@@ -141,11 +172,13 @@ function showStory() {
   $('seedInput').value = randomSeed();
   showScreen('story');
 }
-function startGame(seed, daily = null) {
+function startGame(seed, daily = null, resume = null) {
   app.daily = daily;
+  app.runId = resume?.id ?? randomSeed();
+  app.runDiff = resume?.difficulty ?? settings.difficulty;
   app.seed = (seed || randomSeed()).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12) || randomSeed();
   app.state = 'playing';
-  restartScene(true);
+  restartScene(true, resume);
   showScreen(null);
   $('pauseBtn').hidden = false;
   document.activeElement?.blur();
@@ -182,6 +215,7 @@ function openSettings() {
   showScreen('settings');
 }
 function endGame(won, s) {
+  dropRun();
   app.state = won ? 'won' : 'over';
   $('pauseBtn').hidden = true;
   const era = s.E;
@@ -456,6 +490,7 @@ function closeShop() {
   $('pauseBtn').hidden = false;
   document.activeElement?.blur();
   s.updateHud();
+  saveRun(s);
   s.afterShop();
 }
 
@@ -480,6 +515,8 @@ $('ui').addEventListener('click', e => {
   else if (action === 'again') app.daily ? startDaily() : startGame();
   else if (action === 'resume') resumeGame();
   else if (action === 'menu') toMenu();
+  else if (action === 'quit') quitRun(btn);
+  else if (action === 'resumeRun') continueRun();
   else if (action === 'settings') openSettings();
   else if (action === 'back') showScreen(app.settingsFrom);
   else if (action === 'reroll') shopReroll();

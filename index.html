@@ -121,7 +121,8 @@
     <h1>REWIND<br>PATROL</h1>
     <p>An 80s cop. A busted time machine. Every army in history.</p>
     <p id="mainBest"></p>
-    <button class="primary" data-action="play">Play</button>
+    <button data-action="resumeRun" id="continueBtn" hidden></button>
+    <button class="primary" data-action="play" id="playBtn">Play</button>
     <button data-action="daily">Daily patrol</button>
     <p class="hint">Today's run: the same seed for everyone, on Normal. Best score of the day wins.</p>
     <div class="pair"><button data-action="board">Leaderboard</button><button data-action="settings">Settings</button></div>
@@ -205,7 +206,7 @@
     <p class="build" id="pauseBuild"></p>
     <button class="primary" data-action="resume">Resume</button>
     <button data-action="settings">Settings</button>
-    <button data-action="menu">Main menu</button>
+    <button data-action="quit" id="quitBtn">Main menu</button>
   </section>
 
   <section class="screen" id="choice" hidden>

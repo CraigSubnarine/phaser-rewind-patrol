@@ -754,6 +754,16 @@ async function run(browser, name, options) {
     await shot('12-3d-rome');
     check(`${name}: 3D view: the soldiers and Vega's shots stand in the 3D world, the HUD as text on top, and the camera frames the play area (enemies appear at the top edge, the road's end is the bottom edge)`,
       view.active && view.shown && view.phaserHidden && view.enemies >= 12 && view.shots >= 1 && view.hud && Math.abs(view.frame[0]) <= 0.02 && Math.abs(view.frame[1] - 1) <= 0.02, JSON.stringify(view));
+    const kicked = await page.evaluate(() => {
+      const cm = scene().cameras.main, out = { lift: 0, flash: '' };
+      cm.shake(300, 0.02);
+      cm.flash(300, 255, 240, 200);
+      for (let f = 0; f < 6; f++) { __step(1); out.lift = Math.max(out.lift, Math.abs(view3d.stats.lift)); out.flash ||= view3d.stats.flash; }
+      __step(30);
+      return { ...out, settled: Math.abs(view3d.stats.lift) < 1e-6 && !view3d.stats.flash };
+    });
+    check(`${name}: 3D view: hits shake and flash the picture, then it settles`, kicked.lift > 0.01 && /rgba?\(255, 240, 200/.test(kicked.flash) && kicked.settled, JSON.stringify(kicked));
+    check(`${name}: the hit sounds load`, await page.waitForFunction(() => ['hit', 'boss', 'hurt', 'blast', 'block'].every(k => SAMPLE[k]), null, { timeout: 5000 }).then(() => true, () => false));
     const boss3d = await page.evaluate(() => {
       const s = scene();
       s.enemies.clear(true, true);

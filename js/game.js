@@ -882,7 +882,9 @@ class Play extends Phaser.Scene {
     if (quiet) return;
     target.setTintFill(0xffffff);
     this.time.delayedCall(50, () => target.active && target.clearTint());
-    if (!isBoss) beep(620, 25, 0.03);
+    if (!isBoss) return beep(620, 25, 0.03);
+    this.sparks.explode(3, target.x + (Math.random() - 0.5) * 50, target.y + target.displayHeight / 4);
+    sample('boss', 0.4, 1, 0.14);
   }
 
   // Fire: set something burning for 3 s (it glows orange; see update()).
@@ -900,6 +902,7 @@ class Play extends Phaser.Scene {
     this.tweens.add({ targets: ring, scale: 1.3, alpha: 0, duration: 250, onComplete: () => ring.destroy() });
     this.sparks.explode(20, x, y);
     boom(160, 0.08);
+    sample('blast', 0.6, 1, 0.15);
     for (const e of this.enemies.getChildren().slice()) {
       if (Phaser.Math.Distance.Between(x, y, e.x, e.y) < r) {
         if (burns) this.ignite(e);
@@ -931,6 +934,7 @@ class Play extends Phaser.Scene {
   killEnemy(e, byPlayer) {
     this.sparks.explode(14, e.x, e.y);
     boom(90);
+    sample('hit', 0.5);
     if (byPlayer) {
       if (this.bonus) this.bonus.caught++;
       this.addScore(100 * (this.era + 1) * ROLES[e.role].score);
@@ -961,6 +965,7 @@ class Play extends Phaser.Scene {
     this.addScore((b.main ? 5000 : 2500) * (this.era + 1));
     if (b.main) this.packRows = Math.min(BACKPACK.maxRows, this.packRows + 1); // the backpack gains a row
     this.cameras.main.shake(700, 0.015);
+    sample('blast', 1, 0.6, 0);
     for (let i = 0; i < 7; i++) {
       this.time.delayedCall(i * 120, () => {
         this.sparks.explode(30, b.x + Phaser.Math.Between(-45, 45), b.y + Phaser.Math.Between(-35, 35));
@@ -1027,6 +1032,7 @@ class Play extends Phaser.Scene {
       this.invulnUntil = this.t + 600;
       this.toast('BLOCKED', this.player.x, this.player.y - 50, '#4ff0ff');
       beep(900, 80);
+      sample('block', 0.7);
       this.updateHud();
       return true;
     }
@@ -1034,6 +1040,7 @@ class Play extends Phaser.Scene {
       this.invulnUntil = this.t + 600;
       this.toast('CLANG!', this.player.x, this.player.y - 50, '#c8c8d4');
       beep(700, 60);
+      sample('block', 0.6, 1.3);
       return true;
     }
     if (this.bonus) { // bonus levels can't cost HP: you drop some coins instead
@@ -1043,6 +1050,7 @@ class Play extends Phaser.Scene {
       this.toast(lost ? `-$${lost}` : 'OOF', this.player.x, this.player.y - 50, '#ffd23b');
       this.cameras.main.shake(200, 0.008);
       boom(200, 0.08);
+      sample('hurt', 0.6);
       this.tweens.add({ targets: this.player, alpha: 0.25, duration: 120, yoyo: true, repeat: 3, onComplete: () => this.player.setAlpha(1) });
       this.updateHud();
       return true;
@@ -1050,6 +1058,7 @@ class Play extends Phaser.Scene {
     this.hp--;
     this.sparks.explode(30, this.player.x, this.player.y);
     boom(450, 0.12);
+    sample('hurt', 0.9, 0.85);
     this.cameras.main.shake(260, 0.012);
     this.updateHud();
     if (this.hp <= 0) {

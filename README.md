@@ -2,7 +2,7 @@
 
 **Rewind Patrol**: a roguelike vertical arcade shooter in Phaser 3. Neon City, 1986: Officer Vega grabs a prototype time drive during a break-in call and gets thrown across time, into the past and the future, on foot (seen from above, feet stepping as he walks). Fight through each timeline, gear up between stages, beat the bosses, recover the missing time-drive parts, and get home.
 
-No build step and no asset files: the pixel art is drawn from text grids in the code and the sounds are synthesized.
+No build step: the pixel art is drawn from text grids in the code and the sounds are synthesized, with a few real hit sounds in `assets/sound` (Kenney, CC0).
 
 - **Play:** https://craigsubnarine.github.io/phaser-rewind-patrol/
 - **Repo:** https://github.com/CraigSubnarine/phaser-rewind-patrol

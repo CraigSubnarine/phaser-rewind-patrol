@@ -15,11 +15,12 @@ const view3d = (() => {
   const labels = new Map(); // Phaser text, or an enemy's health bar -> its HTML element
   const textures = new Map(); // texture key (+ variant) -> THREE.Texture
   let r = null, active = false, idle = 0;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   function setup() {
     const canvas = Object.assign(document.createElement('canvas'), { id: 'view3d' });
     const overlay = Object.assign(document.createElement('div'), { id: 'overlay3d' });
-    overlay.innerHTML = '<div id="bossbar3d"><i></i></div>';
+    overlay.innerHTML = '<div id="flash3d"></div><div id="bossbar3d"><i></i></div>';
     document.body.append(canvas, overlay);
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -215,8 +216,12 @@ const view3d = (() => {
     // The camera rides behind Vega, sliding halfway with him from side to side (the road is wider than the screen
     // near the bottom).
     const vx = (s.player.x - W / 2) * U * 0.5;
-    r.camera.position.set(vx, CAM_H, CAM_Z);
-    r.camera.lookAt(vx, 0, LOOK_Z);
+    // Phaser's camera shake and flash only show on its own picture, which is hidden in 3D: copy them over.
+    const shake = s.cameras.main.shakeEffect, fl = s.cameras.main.flashEffect, on = !calm.matches;
+    const jx = on && shake.isRunning ? shake._offsetX * U : 0, jy = on && shake.isRunning ? shake._offsetY * U : 0;
+    r.camera.position.set(vx + jx, CAM_H + jy, CAM_Z);
+    r.camera.lookAt(vx + jx, jy, LOOK_Z);
+    r.overlay.querySelector('#flash3d').style.background = on && fl.isRunning ? `rgba(${fl.red},${fl.green},${fl.blue},${Math.min(fl.alpha, 0.6)})` : '';
 
     const seen = new Set();
     let n = 0;
@@ -296,7 +301,7 @@ const view3d = (() => {
     get stats() { // for the playtest: how many things of each kind are drawn
       const kinds = {};
       for (const o of things.values()) kinds[o.userData.kind ?? 'decal'] = (kinds[o.userData.kind ?? 'decal'] || 0) + 1;
-      return { things: things.size, labels: labels.size, kinds };
+      return { things: things.size, labels: labels.size, kinds, lift: r.camera.position.y - CAM_H, flash: r.overlay.querySelector('#flash3d').style.background };
     },
   };
 })();

@@ -1079,7 +1079,7 @@ class Play extends Phaser.Scene {
     if (e.pointerType === 'mouse') {
       const onRoad = view3d.toGame(e.clientX, e.clientY); // in 3D: the point on the road under the pointer
       this.setTarget(onRoad?.x ?? (e.clientX - r.left) * k, onRoad?.y ?? (e.clientY - r.top) * k);
-    } else if (drag) {
+    } else if (drag?.id === e.pointerId) {
       this.setTarget(this.target.x + (e.clientX - drag.x) * k * 1.4, this.target.y + (e.clientY - drag.y) * k * 1.4);
       drag.x = e.clientX;
       drag.y = e.clientY;

@@ -490,7 +490,9 @@ $('ui').addEventListener('click', e => {
   else if (action === 'endless') choose(true);
 });
 $('pauseBtn').addEventListener('click', pauseGame);
-$('itemBtn').addEventListener('click', () => scene()?.useActive());
+// On touch, not click: a phone sends no click for a second finger while the first one steers. click is for Enter and Space.
+$('itemBtn').addEventListener('pointerdown', e => { if (e.button === 0) scene()?.useActive(); });
+$('itemBtn').addEventListener('click', e => { if (e.detail === 0) scene()?.useActive(); });
 for (const r of document.querySelectorAll('input[name=graphics]')) { // 2D or 3D (beta): switches straight away, even mid-run
   r.checked = r.value === settings.graphics;
   r.addEventListener('change', () => { settings.graphics = r.value; saveSettings(); });
@@ -514,14 +516,16 @@ addEventListener('keydown', e => {
 // Switching apps or tabs mid-game opens the pause menu.
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
 
-// Steering listens on the whole page, so a thumb anywhere (even below the game) can move Vega.
+// Steering listens on the whole page, so a thumb anywhere (even below the game) can move Vega. One finger steers:
+// other fingers (say, one on the item button) leave it alone.
 let drag = null;
 addEventListener('pointerdown', e => {
   if (e.target.closest?.('button, a, label, input')) return; // taps on menu controls aren't game input
-  drag = { x: e.clientX, y: e.clientY };
+  if (!drag || e.isPrimary) drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
 });
 addEventListener('pointermove', e => scene()?.steer(e));
-addEventListener('pointerup', () => { drag = null; });
-addEventListener('pointercancel', () => { drag = null; });
+const endDrag = e => { if (e.pointerId === drag?.id) drag = null; };
+addEventListener('pointerup', endDrag);
+addEventListener('pointercancel', endDrag);
 
 updateMainBest();

@@ -102,7 +102,7 @@ const checkpointsFor = (route, plan) => route.flatMap((era, i) => [
 async function startRun(page, seed) {
   await page.evaluate(() => toMenu());
   await page.evaluate(() => __step(3));
-  await page.click('#playBtn');
+  await page.click((await page.isVisible('#storyBtn')) ? '#storyBtn' : '#playBtn'); // the story (with its seed box) shows by itself only once
   await page.fill('#seedInput', seed);
   await page.click('#story .primary');
   await page.evaluate(() => { __step(2); scene().tweens.getDelta = () => 1000 / 60; });
@@ -147,6 +147,19 @@ async function run(browser, name, options) {
   check(`${name}: wave 1 starts on that timeline's road with seed ${seed1}`,
     started.state === 'playing' && started.stage === 1 && started.enemies > 0 && started.road === started.want && started.seed === seed1 && started.hp === 3, JSON.stringify(started));
   await shot('3-stage-1');
+
+  await page.evaluate(() => toMenu());
+  await page.click('#playBtn');
+  check(`${name}: after the first run, Play starts at once, on a new seed`, await page.evaluate(seed => app.state === 'playing' && app.seed.length === 6 && app.seed !== seed, seed1) && !(await visible(page, 'story')));
+  await page.evaluate(() => toMenu());
+  await page.click('#storyBtn');
+  check(`${name}: Story & seed opens the story, with a way back`, await visible(page, 'story'));
+  await page.click('#story [data-action=menu]');
+  check(`${name}: Back from the story returns to the menu`, await visible(page, 'main'));
+  await page.click('#storyBtn');
+  await page.fill('#seedInput', seed1);
+  await page.click('#story .primary');
+  await page.evaluate(() => __step(60 * 5));
 
   await page.click('#pauseBtn');
   check(`${name}: pause shows the build, route and seed`, (await visible(page, 'pause')) && new RegExp(`Route: .+ > .+Seed ${seed1}`).test(await page.textContent('#pauseBuild')));

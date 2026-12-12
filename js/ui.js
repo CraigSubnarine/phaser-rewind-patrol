@@ -129,6 +129,7 @@ function updateMainBest() {
   const r = savedRun();
   $('continueBtn').hidden = !r;
   if (r) $('continueBtn').textContent = `Continue ${r.daily ? 'daily patrol' : 'patrol'} \u00B7 wave ${r.run.stage + 1}`;
+  $('storyBtn').hidden = !store.get('rewind-story'); // until then Play itself shows the story
   $('playBtn').textContent = r ? 'New patrol' : 'Play';
   $('playBtn').classList.toggle('primary', !r);
   $('continueBtn').classList.toggle('primary', !!r); // the highlighted button is the one most players want
@@ -529,14 +530,15 @@ $('ui').addEventListener('click', e => {
   }
   if (btn.dataset.board) return openBoard(btn.dataset.board);
   const action = btn.dataset.action;
-  if (action === 'play') showStory();
+  if (action === 'play') store.get('rewind-story') ? startGame() : showStory(); // the story is told once
+  else if (action === 'story') showStory();
   else if (action === 'daily') startDaily();
   else if (action === 'board') openBoard();
   else if (action === 'signin') signIn();
   else if (action === 'signout') account.signOut();
   else if (action === 'rename') openName();
   else if (action === 'saveName') saveName();
-  else if (action === 'start') startGame($('seedInput').value);
+  else if (action === 'start') { store.set('rewind-story', true); startGame($('seedInput').value); }
   else if (action === 'again') app.daily ? startDaily() : startGame();
   else if (action === 'resume') resumeGame();
   else if (action === 'menu') toMenu();

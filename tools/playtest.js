@@ -764,6 +764,16 @@ async function run(browser, name, options) {
     });
     check(`${name}: 3D view: hits shake and flash the picture, then it settles`, kicked.lift > 0.01 && /rgba?\(255, 240, 200/.test(kicked.flash) && kicked.settled, JSON.stringify(kicked));
     check(`${name}: the hit sounds load`, await page.waitForFunction(() => ['hit', 'boss', 'hurt', 'blast', 'block'].every(k => SAMPLE[k]), null, { timeout: 5000 }).then(() => true, () => false));
+    const theirs = await page.evaluate(() => {
+      const s = scene(), before = view3d.stats.kinds.foeShot ?? 0;
+      s.invulnUntil = Infinity;
+      for (const dx of [-90, 0, 90]) s.shoot(s.player.x + dx, s.player.y - 420, s.E.shot, 120, 0);
+      __step(6);
+      return { before, after: view3d.stats.kinds.foeShot ?? 0, mine: view3d.stats.kinds.shot ?? 0 };
+    });
+    await page.evaluate(() => game.loop.resetDelta());
+    await shot('13-3d-their-shots');
+    check(`${name}: 3D view: enemy shots are marked apart from yours`, theirs.after - theirs.before === 3, JSON.stringify(theirs));
     const boss3d = await page.evaluate(() => {
       const s = scene();
       s.enemies.clear(true, true);

@@ -48,7 +48,8 @@ const view3d = (() => {
       return m;
     });
     const shadow = { geo: new THREE.CircleGeometry(1, 20), mat: new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.28, depthWrite: false }) };
-    r = { canvas, overlay, renderer, scene, camera, road, ground, sparks, MAXP, rings, shadow, roadKey: null };
+    const foeDot = new THREE.MeshBasicMaterial({ color: 0xff2fb9, transparent: true, opacity: 0.85, depthWrite: false });
+    r = { canvas, overlay, renderer, scene, camera, road, ground, sparks, MAXP, rings, shadow, foeDot, roadKey: null };
   }
 
   // A Phaser texture as a three.js one, made once. `road`: repeating along its length. `white`: the sprite's shape in
@@ -90,7 +91,8 @@ const view3d = (() => {
     if (o === s.boss) return 'boss';
     if (s.drones.includes(o)) return 'drone';
     if (s.enemies.contains(o)) return 'enemy';
-    if (s.bullets.contains(o) || s.enemyShots.contains(o)) return 'shot';
+    if (s.bullets.contains(o)) return 'shot';
+    if (s.enemyShots.contains(o)) return 'foeShot';
     if (s.pickups.contains(o)) return 'pickup';
     return 'other';
   }
@@ -99,6 +101,11 @@ const view3d = (() => {
     const obj = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true }));
     if (['hero', 'enemy', 'boss'].includes(kind)) { // a soft shadow underfoot
       obj.userData.shadow = new THREE.Mesh(r.shadow.geo, r.shadow.mat);
+      obj.userData.shadow.rotation.x = -Math.PI / 2;
+      r.scene.add(obj.userData.shadow);
+    }
+    if (kind === 'foeShot') { // a pink dot on the road under theirs: in some timelines their shots look just like yours
+      obj.userData.shadow = new THREE.Mesh(r.shadow.geo, r.foeDot);
       obj.userData.shadow.rotation.x = -Math.PI / 2;
       r.scene.add(obj.userData.shadow);
     }
@@ -125,7 +132,7 @@ const view3d = (() => {
   }
 
   // How big things stand compared with their 2D sprite: shots bigger (they have no glow in 3D), the rest as in 2D.
-  const SIZE = { shot: 1.6, pickup: 1.1 };
+  const SIZE = { shot: 1.6, foeShot: 1.6, pickup: 1.1 };
   function place(obj, o, kind) {
     if (obj.userData.decal) { // lying flat on the road
       obj.position.copy(at(o.x, o.y, 0.02 + (o.depth ?? 0) * 0.002));
@@ -136,23 +143,24 @@ const view3d = (() => {
       return;
     }
     // Shots skip the 2D view's bright rings (Craig: you can see them fine in 3D): just the shot, a little bigger.
-    const key = kind === 'shot' ? o.texture.key.split('~')[0] : o.texture.key, k = SIZE[kind] ?? 1;
-    const src = game.textures.get(key).getSourceImage(), w = (kind === 'shot' ? src.width * o.scaleX : o.displayWidth) * U * k;
-    const h = (kind === 'shot' ? src.height * o.scaleY : o.displayHeight) * U * k;
+    const shot = kind === 'shot' || kind === 'foeShot';
+    const key = shot ? o.texture.key.split('~')[0] : o.texture.key, k = SIZE[kind] ?? 1;
+    const src = game.textures.get(key).getSourceImage(), w = (shot ? src.width * o.scaleX : o.displayWidth) * U * k;
+    const h = (shot ? src.height * o.scaleY : o.displayHeight) * U * k;
     obj.scale.set(w, h, 1);
     // Standing things put their feet where the bottom edge of their 2D sprite was, so they cover about the same
     // patch of road (and bosses near the top of the screen keep their heads on it).
     const feet = ['hero', 'enemy', 'boss', 'other'].includes(kind) ? o.y + o.displayHeight / 2 : o.y;
-    obj.position.copy(at(o.x, feet, kind === 'shot' ? 0.35 : kind === 'drone' ? 0.75 : h / 2));
+    obj.position.copy(at(o.x, feet, shot ? 0.35 : kind === 'drone' ? 0.75 : h / 2));
     const m = obj.material, flash = o.isTinted && o.tintFill, map = tex(key, flash ? 'white' : '');
     if (m.map !== map) { m.map = map; m.needsUpdate = true; }
-    m.rotation = kind === 'shot' ? -o.rotation : 0;
+    m.rotation = shot ? -o.rotation : 0;
     m.color.setHex(o.isTinted && !o.tintFill ? o.tintTopLeft : 0xffffff); // blue when frozen, orange when burning...
     m.opacity = o.alpha;
     const d = obj.userData;
     if (d.shadow) {
       d.shadow.position.copy(at(o.x, feet, 0.01));
-      d.shadow.scale.setScalar(Math.max(0.12, w * 0.4));
+      d.shadow.scale.setScalar(Math.max(0.12, w * (shot ? 0.6 : 0.4)));
     }
   }
 

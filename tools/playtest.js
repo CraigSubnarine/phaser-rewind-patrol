@@ -166,6 +166,18 @@ async function run(browser, name, options) {
   await page.click('#pause .primary');
   check(`${name}: resume`, await page.evaluate(() => app.state === 'playing'));
 
+  if (options.hasTouch) { // one thumb steers, the other taps Pause (a phone sends no click for that second one)
+    const cdp = await ctx.newCDPSession(page);
+    const touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    const b = await page.locator('#pauseBtn').boundingBox(), steer = { x: 180, y: 640, id: 1 };
+    await touch('touchStart', [steer]);
+    await touch('touchStart', [steer, { x: b.x + b.width / 2, y: b.y + b.height / 2, id: 2 }]);
+    await touch('touchEnd', []);
+    await page.waitForTimeout(200);
+    check(`${name}: a second thumb can pause while the first one steers`, (await page.evaluate(() => app.state === 'paused')) && (await visible(page, 'pause')));
+    await page.click('#pause .primary');
+  }
+
   const walk = await page.evaluate(() => {
     const s = scene(), seen = new Set(), road0 = s.road.tilePositionY;
     s.invulnUntil = Infinity;
@@ -589,6 +601,7 @@ async function run(browser, name, options) {
         scutum: { off: card(1).disabled, says: card(1).querySelector('.combo')?.textContent }, vest: card(2).querySelector('.combo')?.textContent };
       document.querySelector('#shopLoadout [data-piece="cannon"]').click();
       r.sellText = document.getElementById('sellBtn').textContent;
+      r.info = document.getElementById('pieceInfo').textContent;
       return r;
     });
     await shot('4e-backpack');
@@ -623,6 +636,15 @@ async function run(browser, name, options) {
       document.getElementById('pauseBtn').hidden = false;
       return r;
     });
+    await page.click('#pauseBtn');
+    const focus = await page.evaluate(() => document.activeElement.textContent);
+    await page.click('#pauseLoadout [data-piece="longbow"]');
+    const read = await page.evaluate(() => ({ info: document.getElementById('pauseInfo').textContent, state: app.state }));
+    await shot('4f-pause-read');
+    await page.click('#pause .primary');
+    check(`${name}: pause: Resume has the focus, and tapping a piece says what it does`,
+      focus === 'Resume' && /^Longbow I: An arrow that pierces/.test(read.info) && read.state === 'paused', JSON.stringify({ focus, read }));
+    check(`${name}: shop: a tapped piece says what it does`, /^Ship's Cannon I: Fires an exploding cannonball/.test(packUi.info), packUi.info);
     check(`${name}: drag a piece to move it, tap one and Turn it`, JSON.stringify(arranged.vest) === '[2,0]' && arranged.picked === 'longbow' && arranged.turned, JSON.stringify(arranged));
     check(`${name}: the backpack: pieces fill it, one that won't fit says "no room", owned items merge, tap a piece to sell it`,
       packUi.cells === 12 && packUi.pieces === 3 && packUi.scutum.off && /No room/.test(packUi.scutum.says) && /Merges into tier II/.test(packUi.vest)

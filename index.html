@@ -60,6 +60,7 @@
   #boardList .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #boardList .s { font-family: monospace; color: var(--gold); }
   .build { font-size: .85rem; text-align: left; }
+  #pieceInfo, #pauseInfo { color: var(--text); }
   #pauseBtn { position: fixed; z-index: 1; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); width: 48px; padding: 0; opacity: .85; }
   /* Active item: bottom-right, its bar fills as it charges; it glows when ready. */
   #itemBtn { position: fixed; z-index: 1; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); width: 136px; min-height: 56px; padding: 6px 10px; display: flex; flex-direction: column; justify-content: center; gap: 6px; font-size: .8rem; line-height: 1.2; opacity: .92; }
@@ -172,7 +173,8 @@
   <section class="screen shop" id="shop" hidden>
     <div class="shop-head"><h2 id="shopTitle">MARKET</h2><span id="shopCoins"></span></div>
     <div class="pack-wrap" id="shopLoadout" aria-label="Your backpack"></div>
-    <p class="shop-note-hint">Drag a piece to move it; tap one to turn or sell it.</p>
+    <p class="shop-note-hint">Tap a piece to read, turn or sell it; drag it to move it.</p>
+    <p class="build" id="pieceInfo" hidden></p>
     <div class="shop-row" id="pieceRow" hidden><button id="turnBtn" data-action="turn">Turn &#8635;</button><button id="sellBtn" data-action="sell"></button></div>
     <p id="shopNote"></p>
     <div id="shopItems"></div>
@@ -205,6 +207,7 @@
   <section class="screen" id="pause" hidden>
     <h2>PAUSED</h2>
     <div class="pack-wrap" id="pauseLoadout" aria-label="Your backpack"></div>
+    <p class="build" id="pauseInfo"></p>
     <p class="build" id="pauseBuild"></p>
     <button class="primary" data-action="resume">Resume</button>
     <button data-action="settings">Settings</button>

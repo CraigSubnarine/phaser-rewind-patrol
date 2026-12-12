@@ -109,7 +109,8 @@ function showScreen(id) {
   $('ui').hidden = !id;
   for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
   if (id) $(id).scrollTop = 0; // a hidden screen keeps its scroll, so the market reopened at its bottom
-  if (id) $(id).querySelector('.primary:not([hidden]), button:not([hidden])')?.focus({ preventScroll: true });
+  // On pause the backpack pieces are buttons that come first, but Resume keeps the focus.
+  if (id) $(id).querySelector(id === 'pause' ? '.primary' : '.primary:not([hidden]), button:not([hidden])')?.focus({ preventScroll: true });
   if (id === 'pause') { delete $('quitBtn').dataset.sure; $('quitBtn').textContent = 'Main menu'; }
   updateItemBtn();
 }
@@ -151,9 +152,11 @@ const iconUrls = {};
 const iconUrl = id => (iconUrls[id] ??= game.textures.getBase64(ITEM_ICONS[id] ?? `icon-${id}`));
 const PIECE_COLORS = { one: '#5b3a9a', tall: '#2b6c8a', wide: '#8a5a2b', long: '#2e6b3a', big: '#7a2e4a', ell: '#3f4a9a' };
 const SHAPE_NAMES = { one: '1x1', tall: '1x2', wide: '2x1', long: '1x3', big: '2x2', ell: 'L' };
+// What a piece you own does, in words.
+const pieceText = (s, id) => `${UPGRADE[id].name} ${TIERS[s.owned[id]]}: ${UPGRADE[id].desc}`;
 // The grid: each cell colored by the piece in it (with an outline round each piece), and each piece's icon and tier on
-// top. In the shop (`sellable`), the pieces are buttons: tap one to sell it. Built only from the game's own data, so
-// innerHTML is safe.
+// top. The pieces are buttons: tap one to read what it does (and in the shop, `sellable`, to turn or sell it). Built
+// only from the game's own data, so innerHTML is safe.
 function backpackHtml(s, sellable, picked) {
   const owner = {};
   for (const [id, cells] of Object.entries(s.pack)) for (const [x, y] of cells) owner[`${x},${y}`] = id;
@@ -169,9 +172,9 @@ function backpackHtml(s, sellable, picked) {
     // An L's icon sits on its corner cell; anything else's covers the whole piece (turned with it, for long ones).
     const [cx, cy] = rect ? [x0, y0] : cells.find(([x, y]) => cells.some(c => c[0] === x && c[1] !== y) && cells.some(c => c[1] === y && c[0] !== x));
     const area = rect ? `${y0 + 1}/${x0 + 1}/${y1 + 2}/${x1 + 2}` : `${cy + 1}/${cx + 1}`, turned = rect && x1 - x0 + 1 !== shape[0].length;
-    const tag = sellable ? 'button' : 'div', label = `${UPGRADE[id].name}, tier ${TIERS[s.owned[id]]}`;
-    html += `<${tag} class="piece${picked === id ? ' picked' : ''}" style="grid-area:${area}" ${sellable ? `data-piece="${id}" aria-label="${label}: tap to sell"` : `title="${label}"`}>`
-      + `<img src="${iconUrl(id)}" alt=""${turned ? ' class="turned"' : ''}><i>${TIERS[s.owned[id]]}</i></${tag}>`;
+    const label = `${UPGRADE[id].name}, tier ${TIERS[s.owned[id]]}: tap to ${sellable ? 'read, turn or sell' : 'read what it does'}`;
+    html += `<button class="piece${picked === id ? ' picked' : ''}" style="grid-area:${area}" data-piece="${id}" aria-label="${label}">`
+      + `<img src="${iconUrl(id)}" alt=""${turned ? ' class="turned"' : ''}><i>${TIERS[s.owned[id]]}</i></button>`;
   }
   return `<div class="backpack" style="--rows:${s.packRows}">${html}</div>`;
 }
@@ -217,7 +220,8 @@ function pauseGame() {
   $('pauseBtn').hidden = true;
   const s = scene();
   $('pauseLoadout').innerHTML = backpackHtml(s, false);
-  $('pauseBuild').textContent = `${s.P.active ? `Active item: ${s.P.active.name}.` : ''}${combosText(s)} Route: ${s.route.slice(0, TIMELINES).map(e => e.name).join(' > ')}. Seed ${app.seed}.`.trim();
+  $('pauseInfo').textContent = Object.keys(s.pack).length ? 'Tap a piece to read what it does.' : '';
+  $('pauseBuild').textContent = `${s.P.active ? `Active item: ${s.P.active.name}, ${s.P.active.desc.replace('Active, ', '')}` : ''}${combosText(s)} Route: ${s.route.slice(0, TIMELINES).map(e => e.name).join(' > ')}. Seed ${app.seed}.`.trim();
   showScreen('pause');
 }
 function resumeGame() {
@@ -368,7 +372,7 @@ function openShop(s) {
   s.sys.pause();
   $('pauseBtn').hidden = true;
   app.shop = { offers: s.rollOffers(), sold: new Set(), rerolls: 0, healPrice: 8, picked: null };
-  $('shopNote').textContent = 'Fit your gear in the backpack. Buying something you have merges it up a tier; tap a piece to sell it. The backpack grows after each timeline boss.';
+  $('shopNote').textContent = 'Buying something you have merges it up a tier. The backpack grows after each timeline boss.';
   renderShop();
   showScreen('shop');
 }
@@ -387,8 +391,9 @@ function renderShop() {
   $('shopCoins').textContent = `$${coins}  HP ${s.hp}/${s.P.maxHp}`;
   if (shop.picked && !s.owned[shop.picked]) shop.picked = null;
   $('shopLoadout').innerHTML = backpackHtml(s, true, shop.picked);
-  $('pieceRow').hidden = !shop.picked;
+  $('pieceRow').hidden = $('pieceInfo').hidden = !shop.picked;
   if (shop.picked) {
+    $('pieceInfo').textContent = pieceText(s, shop.picked);
     $('sellBtn').textContent = `Sell ${UPGRADE[shop.picked].name} ${TIERS[s.owned[shop.picked]]} for $${s.refundFor(shop.picked)}`;
     $('turnBtn').hidden = turns(cellsOf(SHAPES[UPGRADE[shop.picked].shape])).length < 2; // 1x1 and 2x2 look the same turned
   }
@@ -524,7 +529,12 @@ $('ui').addEventListener('click', e => {
   const btn = e.target.closest('button');
   if (!btn || !scene()) return;
   if (btn.dataset.buy !== undefined) return shopBuy(Number(btn.dataset.buy));
-  if (btn.dataset.piece !== undefined) { // (taps and drags are handled above; this is Enter or Space on a piece)
+  if (btn.dataset.piece !== undefined && app.state === 'paused') { // read what it does
+    for (const p of $('pauseLoadout').querySelectorAll('.piece')) p.classList.toggle('picked', p === btn);
+    $('pauseInfo').textContent = pieceText(scene(), btn.dataset.piece);
+    return;
+  }
+  if (btn.dataset.piece !== undefined) { // (shop taps and drags are handled above; this is Enter or Space on a piece)
     if (e.detail === 0) app.shop.picked = app.shop.picked === btn.dataset.piece ? null : btn.dataset.piece;
     return renderShop();
   }
@@ -554,10 +564,12 @@ $('ui').addEventListener('click', e => {
   else if (action === 'home') choose(false);
   else if (action === 'endless') choose(true);
 });
-$('pauseBtn').addEventListener('click', pauseGame);
 // On touch, not click: a phone sends no click for a second finger while the first one steers. click is for Enter and Space.
-$('itemBtn').addEventListener('pointerdown', e => { if (e.button === 0) scene()?.useActive(); });
-$('itemBtn').addEventListener('click', e => { if (e.detail === 0) scene()?.useActive(); });
+for (const [id, act] of [['pauseBtn', pauseGame], ['itemBtn', () => scene()?.useActive()]]) {
+  // preventDefault: otherwise the mouse press goes on to take the focus off Resume.
+  $(id).addEventListener('pointerdown', e => { if (e.button === 0) { e.preventDefault(); act(); } });
+  $(id).addEventListener('click', e => { if (e.detail === 0) act(); });
+}
 for (const r of document.querySelectorAll('input[name=graphics]')) { // 2D or 3D (beta): switches straight away, even mid-run
   r.checked = r.value === settings.graphics;
   r.addEventListener('change', () => { settings.graphics = r.value; saveSettings(); });

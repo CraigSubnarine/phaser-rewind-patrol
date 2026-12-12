@@ -60,6 +60,7 @@ const randomSeed = () => Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWX
 function showScreen(id) {
   $('ui').hidden = !id;
   for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
+  if (id) $(id).scrollTop = 0; // a hidden screen keeps its scroll, so the market reopened at its bottom
   if (id) $(id).querySelector('.primary, button')?.focus({ preventScroll: true });
   updateItemBtn();
 }

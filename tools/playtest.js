@@ -809,6 +809,32 @@ async function run(browser, name, options) {
     await page.evaluate(() => game.loop.resetDelta());
     await shot('13-3d-their-shots');
     check(`${name}: 3D view: enemy shots are marked apart from yours`, theirs.after - theirs.before === 3, JSON.stringify(theirs));
+    const edges = await page.evaluate(() => {
+      const s = scene(), across = [], spot = [];
+      s.invulnUntil = Infinity;
+      __emptyPack(s);
+      s.coins = 999;
+      s.buy(UPGRADE.partner);
+      s.buy(UPGRADE.partner);
+      const box = document.getElementById('view3d').getBoundingClientRect();
+      for (const [x, y] of [[0, 0], [W, 0], [0, H], [W, H]]) { // (clamped to Vega's four corners)
+        s.placePlayer(x, y);
+        for (let f = 0; f < 40; f++) { s.nextFire = s.t + 1000; __step(1); }
+        for (const o of [s.player, ...s.partners]) {
+          const h = o.displayHeight, side = dx => view3d.toScreen(o.x + dx, o.y + h / 2, h / 200).x;
+          across.push(side(-o.displayWidth / 2), side(o.displayWidth / 2));
+        }
+        if (y === H) spot.push(view3d.toGame(box.left + box.width * 0.6, box.top + box.height * 0.85).x);
+      }
+      s.placePlayer(W / 2, H - 110);
+      __step(2);
+      return { min: Math.min(...across), max: Math.max(...across), bodies: across.length / 8, spot };
+    });
+    check(`${name}: 3D view: Vega and companions stay on screen at the road's edges`, edges.bodies >= 2 && edges.min >= 0 && edges.max <= 1, JSON.stringify(edges));
+    check(`${name}: 3D view: a spot under the mouse means the same place on the road wherever the camera is`, Math.abs(edges.spot[0] - edges.spot[1]) < 1 && edges.spot[0] > 300, JSON.stringify(edges.spot));
+    await page.evaluate(() => { scene().placePlayer(0, H); for (let f = 0; f < 30; f++) __step(1); game.loop.resetDelta(); });
+    await shot('14-3d-edge');
+    await page.evaluate(() => { scene().placePlayer(W / 2, H - 110); __step(2); });
     const boss3d = await page.evaluate(() => {
       const s = scene();
       s.enemies.clear(true, true);

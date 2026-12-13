@@ -11,6 +11,9 @@ const view3d = (() => {
   const PITCH = 50 * Math.PI / 180, FOV = 50, zFar = -(H + 60) * U, zNear = 0;
   const lo = PITCH - FOV / 2 * Math.PI / 180, hi = PITCH + FOV / 2 * Math.PI / 180;
   const CAM_H = (zNear - zFar) / (1 / Math.tan(lo) - 1 / Math.tan(hi)), CAM_Z = zNear + CAM_H / Math.tan(hi), LOOK_Z = CAM_Z - CAM_H / Math.tan(PITCH);
+  // How much of Vega's sideways movement the camera copies. 0.8 keeps him and both companions on screen at the road's
+  // edges (0.5 cut them off); all of it would hide more of the far side of the road.
+  const FOLLOW = 0.8;
   const things = new Map(); // Phaser object -> its 3D stand-in
   const labels = new Map(); // Phaser text, or an enemy's health bar -> its HTML element
   const textures = new Map(); // texture key (+ variant) -> THREE.Texture
@@ -221,9 +224,9 @@ const view3d = (() => {
     }
     r.road.material.map.offset.y = -s.road.tilePositionY / 256;
     r.road.material.opacity = s.road.alpha;
-    // The camera rides behind Vega, sliding halfway with him from side to side (the road is wider than the screen
-    // near the bottom).
-    const vx = (s.player.x - W / 2) * U * 0.5;
+    // The camera rides behind Vega and moves with him from side to side (the road is wider than the screen near the
+    // bottom).
+    const vx = (s.player.x - W / 2) * U * FOLLOW;
     // Phaser's camera shake and flash only show on its own picture, which is hidden in 3D: copy them over.
     const shake = s.cameras.main.shakeEffect, fl = s.cameras.main.flashEffect, on = !calm.matches;
     const jx = on && shake.isRunning ? shake._offsetX * U : 0, jy = on && shake.isRunning ? shake._offsetY * U : 0;
@@ -301,10 +304,12 @@ const view3d = (() => {
       const rect = r.canvas.getBoundingClientRect(), ray = new THREE.Raycaster(), hit = new THREE.Vector3();
       ray.setFromCamera(new THREE.Vector2((cx - rect.left) / rect.width * 2 - 1, 1 - (cy - rect.top) / rect.height * 2), r.camera);
       if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit)) return null;
-      return { x: hit.x / U + W / 2, y: hit.z / U + H };
+      // Across the road: measured from the middle of the view and doubled, so the whole road is in the mouse's reach and
+      // the camera moving with Vega can't drag the spot (and him) along.
+      return { x: (hit.x - r.camera.position.x) * 2 / U + W / 2, y: hit.z / U + H };
     },
     // Where a game point shows on screen, 0-1 across and down the 3D canvas (for the playtest).
-    toScreen(x, y) { const p = at(x, y).project(r.camera); return { x: (p.x + 1) / 2, y: (1 - p.y) / 2 }; },
+    toScreen(x, y, h = 0) { const p = at(x, y, h).project(r.camera); return { x: (p.x + 1) / 2, y: (1 - p.y) / 2 }; },
     get active() { return active; },
     get stats() { // for the playtest: how many things of each kind are drawn
       const kinds = {};

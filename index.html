@@ -113,6 +113,8 @@
   .card .shape span.on { background: var(--cyan); }
   .shop-row { display: flex; gap: 8px; }
   .shop-row button { flex: 1; font-size: .95rem; }
+  /* The flag: send a suggestion (the form is in arcade.js, shared by every game). */
+  #main { position: relative; } #main .flag { position: absolute; top: 8px; right: 8px; width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
@@ -120,6 +122,7 @@
 <body>
 <div id="ui">
   <section class="screen" id="main">
+    <button class="flag" data-arcade-suggest aria-label="Send a suggestion"></button>
     <h1>REWIND<br>PATROL</h1>
     <p>An 80s cop. A busted time machine. Every army in history.</p>
     <p id="mainBest"></p>

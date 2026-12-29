@@ -592,6 +592,7 @@ addEventListener('keydown', e => {
 });
 // Switching apps or tabs mid-game opens the pause menu.
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
+window.addEventListener('arcade-suggest', pauseGame); // the feedback flag (js/arcade.js)
 
 // Steering listens on the whole page, so a thumb anywhere (even below the game) can move Vega. One finger steers:
 // other fingers (say, one on the item button) leave it alone.

@@ -30,7 +30,7 @@ function bot({ diff, until, god, from }) {
 }
 (async () => {
   const srv = await require('./server').serve(ROOT), b = await chromium.launch();
-  const open = async (w, h, o = {}) => { const p = await b.newPage({ viewport: { width: w, height: h }, ...o }); p.on('pageerror', e => { ok(false, 'page error: ' + e.message + (e.stack || '').split('\n')[1]); }); await p.goto(srv.url + '/next/index.html'); await p.waitForFunction(() => screen === 'menu', null, { timeout: 60000 }); return p; };
+  const open = async (w, h, o = {}) => { const p = await b.newPage({ viewport: { width: w, height: h }, ...o }); p.on('pageerror', e => { ok(false, 'page error: ' + e.message + (e.stack || '').split('\n')[1]); }); await p.goto(srv.url + '/index.html'); await p.waitForFunction(() => screen === 'menu', null, { timeout: 60000 }); return p; };
   if (!part || part === 'rules') {
     for (const [w, h] of [[390, 844], [1280, 720]]) { const p = await open(w, h);
     for (const [diff, n] of [['easy', 1], ['normal', 3], ['hard', 1]]) for (let i = 0; i < n; i++) { const r = await p.evaluate(bot, { diff, until: 10 }); ok(!r.stuck && (r.over || r.stage >= 10), `${w}x${h} ${diff}: reached wave ${r.stage}${r.over ? ' and fell' : ''}, ${r.lost} hits, ${r.mins} min, bosses ${r.boss} s, coins at shop ${r.coins}`); }

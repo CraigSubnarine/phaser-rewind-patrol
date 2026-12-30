@@ -69,7 +69,7 @@ function createArcade(game, onChange = () => {}) {
     // Leaves the page for Google, then comes back to this same page signed in.
     async signIn() {
       if (!sb) return false;
-      const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
+      const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: new URL('.', document.baseURI).href /* the main address, which passes it back here */ } });
       return !error;
     },
     async signOut() {

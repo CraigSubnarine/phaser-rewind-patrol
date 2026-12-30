@@ -25,7 +25,7 @@ async function exportTemplates() {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
-    await page.goto(`${server.url}/index.html`);
+    await page.goto(`${server.url}/classic/index.html`);
     await page.waitForFunction(() => typeof scene === 'function' && !!scene());
     await page.click('#main .primary');
     await page.click('#story .primary'); // starting a run makes sure every texture exists

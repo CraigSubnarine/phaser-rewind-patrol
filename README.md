@@ -1,15 +1,20 @@
 # phaser-rewind-patrol
 
-**Rewind Patrol**: a roguelike vertical arcade shooter in Phaser 3. Neon City, 1986: Officer Vega grabs a prototype time drive during a break-in call and gets thrown across time, into the past and the future, on foot (seen from above, feet stepping as he walks). Fight through each timeline, gear up between stages, beat the bosses, recover the missing time-drive parts, and get home.
+**Rewind Patrol**: a roguelike vertical arcade shooter. Neon City, 1986: Vega grabs a prototype time drive and gets thrown across time. Fight through each timeline, fill a backpack with gear between levels, beat the bosses, and get home.
 
-No build step: the pixel art is drawn from text grids in the code and the sounds are synthesized, with a few real hit sounds in `assets/sound` (Kenney, CC0).
+Two versions live here, no build step for either:
 
-- **Play:** https://craigsubnarine.github.io/phaser-rewind-patrol/
+- **The new game** (main address): plain HTML and canvas 2D. Its page is `index.html`, everything else is in `next/`. See "The new game" below.
+- **The classic game** (`/classic/`): the Phaser 3 original, with the leaderboards, daily patrol, seeds, saved runs and bonus chases the new one doesn't have yet. Its page is `classic/index.html`, its code is `js/` and `assets/`. The sections about runs, sprites, layout and `tools/playtest.js` describe this one.
+
+Google sign-in for the classic game returns to the main address, which passes it on to `/classic/`.
+
+- **Play:** https://craigsubnarine.github.io/phaser-rewind-patrol/ (classic: https://craigsubnarine.github.io/phaser-rewind-patrol/classic/)
 - **Repo:** https://github.com/CraigSubnarine/phaser-rewind-patrol
 - **Run locally:** the `gamedev` preview server at http://localhost:8765/phaser-rewind-patrol/ (opening `index.html` directly also works until you add your own sprites: browsers won't load images from `file://`)
 - **Controls:** phone: drag anywhere (Vega walks towards your finger's movement, so your finger never covers him). Computer: Vega follows the mouse, or use arrow keys / WASD. He fires automatically. Active item: tap the item button (bottom right) or press Space / E when it glows. Pause with the top-right button or Esc / P.
 
-## How a run works
+## How a run works (classic)
 
 - **11 timelines, 5 per run:** seven in the past (Rome 44 BC, England 1250, the Caribbean 1715, the Wild West 1881, Feudal Japan 1600, Scandinavia 900 (Vikings) and the Stone Age) and four in the future (Chrome City 2049, the Wasteland 2150, Mars Colony 2300 and the Star Empire 3000 AD). The run's seed picks 5 of them, in a random order, for **waves 1-50** (10 waves each), each on a scrolling top-down road themed to its period. A "time jump" plays between timelines. Enemies and bosses get tougher with how far along you are, whichever timelines you got: soldier health rises by a quarter every level (5 waves), from 1x at wave 1 to 3.25x by wave 50, and each boss has more health than the last.
 - **Levels:** each timeline is two levels of **5 waves played back to back**: a card at the start of the level (timeline, year, level, waves), then just a quick "WAVE n" call between waves, no stopping. The 5th wave is the boss:
@@ -50,11 +55,11 @@ No build step: the pixel art is drawn from text grids in the code and the sounds
 - **Leaderboards:** yes (2026-11-16), through optional Google sign-in on the Arcade's shared backend (`js/arcade.js`). There's a board per difficulty (`easy`, `normal`, `hard`) and one per day for the **Daily patrol** (`daily-<UTC date>`): today's seed (`DAY261116`) for everyone, always on Normal. Signed in, a run posts its score (with its seed) and the end screen shows your rank. The main menu shows your player name (Change name / Sign out), and your best per difficulty is kept in a cloud save. Guests play as before, and their bests post the first time they sign in.
 - **Co-op / versus:** not yet.
 
-## The rebuild (`next/`, not live yet)
+## The new game (`index.html` and `next/`)
 
-A new version in plain HTML and canvas 2D, no Phaser and no three.js: `next/index.html` (serve the repo, then open `/next/`). **All 11 timelines are rebuilt.** A run visits 5 of them.
+A new version in plain HTML and canvas 2D, no Phaser and no three.js. **All 11 timelines are rebuilt.** A run visits 5 of them.
 
-- `next/js/worlds/`: one file per timeline. `world.js` explains what each one brings (road, roadside scenery, army, two bosses, shots, light, market, tune) and holds the shared drawing helpers. To add a timeline, copy the shape of `england.js`, load it in `next/index.html`, and draw its gear in `icons.js`.
+- `next/js/worlds/`: one file per timeline. `world.js` explains what each one brings (road, roadside scenery, army, two bosses, shots, light, market, tune) and holds the shared drawing helpers. To add a timeline, copy the shape of `england.js`, load it in `index.html`, and draw its gear in `icons.js`.
 - `tools/playtest-next.js worlds` plays ten waves of every timeline and checks every boss attack, picture and piece of gear. `next/js/gadgets.js` holds the gear that works by itself and the special items; `tools/playtest-next.js gear` measures what each does to a boss. `tools/playtest-next.js scenery` checks that roadside pieces never flicker or jump as they scroll by.
 - Play is seen from **straight above, at one scale**, so what you see is what gets hit: `HIT` in `people.js` holds the circles (Vega's is the ring drawn on the head; an enemy shot hurts at its ringed tip). The title screen keeps the road running up to the city.
 - `pen.js` the shading (`slab` for flat, hard-edged planes; keep tubes and soft shine off people), `people.js` and `bosses.js` the characters from above, `top.js` the scenery from above, which leans outwards as it gets taller, `rome.js` the road and the title screen's city, `view.js` all drawing, `game.js` the rules, `icons.js`, `sound.js` (with Rome's music), `ui.js`. Rules data still comes from `js/data.js`.
@@ -70,7 +75,7 @@ Any built-in sprite can be swapped for your own PNG: put it in `assets/sprites/`
 
 ## Code layout
 
-- `index.html`: the page, menus (HTML/CSS) and script tags.
+- `classic/index.html`: the page, menus (HTML/CSS) and script tags.
 - `js/data.js`: constants, timelines, stage table, difficulty, upgrades, combos, and the pure `computeStats` / `priceOf` helpers.
 - `js/art.js`: pixel-art grids, Vega's walk frames, and the road tiles.
 - `js/ui.js`: settings, sound, menus, the shop screen, the item button, input.

@@ -1187,7 +1187,7 @@ async function accountChecks(browser) {
 
 (async () => {
   const server = await serve(path.resolve(__dirname, '..'));
-  url = `${server.url}/index.html`;
+  url = `${server.url}/classic/index.html`;
   const browser = await chromium.launch();
   try {
     await accountChecks(browser);

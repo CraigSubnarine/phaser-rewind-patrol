@@ -1,248 +1,90 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>/* Google sign-in for the classic game comes back to this address: pass it on. */ { const q = new URLSearchParams(location.search); if (q.has('code') || q.has('error')) location.replace('classic/' + location.search + location.hash); }</script>
+<base href="next/">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#140a26">
 <title>Rewind Patrol</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#1c1024">
 <style>
-  :root { --bg: #140a26; --panel: #1f1238; --btn: #33205a; --text: #f3e9ff; --muted: #c9b6e8; --pink: #ff4fd8; --cyan: #4ff0ff; --gold: #ffd23b; }
-  /* No scrolling, pinch/double-tap zoom, pull-to-refresh, text selection or long-press menu while playing on a phone. */
-  html, body {
-    margin: 0; height: 100%; background: var(--bg); overflow: hidden;
-    touch-action: none; overscroll-behavior: none;
-    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
-    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text);
-  }
-  /* Menus are plain HTML on top of the game canvas: real buttons are easy to tap, style, and use with a keyboard. */
-  #ui { position: fixed; inset: 0; z-index: 1; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgb(20 10 38 / .72); }
-  #ui[hidden], .screen[hidden], #pauseBtn[hidden] { display: none; }
-  .screen { width: min(360px, 100%); max-height: 100%; overflow-y: auto; touch-action: pan-y; box-sizing: border-box; background: var(--panel); border: 2px solid var(--pink); border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 12px; text-align: center; box-shadow: 0 0 28px rgb(255 79 216 / .35); }
-  h1, h2 { font-family: "Press Start 2P", monospace; font-weight: 400; margin: 0 0 4px; line-height: 1.35; }
-  h1 { font-size: 1.6rem; color: var(--pink); text-shadow: 0 0 12px var(--pink), 3px 3px 0 #2b7c8a; }
-  h2 { font-size: 1rem; color: var(--cyan); text-shadow: 0 0 8px var(--cyan); }
-  .screen p { margin: 0; color: var(--muted); }
-  .story p { text-align: left; color: var(--text); }
-  .story .hint { color: var(--muted); }
-  button, .seg label { font: inherit; font-size: 1.05rem; min-height: 48px; border: 0; border-radius: 10px; background: var(--btn); color: var(--text); cursor: pointer; -webkit-tap-highlight-color: transparent; }
-  button.primary { background: var(--pink); color: #1a0820; font-weight: 700; }
-  button:hover, .seg label:hover { filter: brightness(1.15); }
-  button:disabled { opacity: .45; cursor: default; filter: none; }
-  button:focus-visible, .seg label:has(input:focus-visible), .row:has(input:focus-visible) { outline: 3px solid var(--cyan); outline-offset: 2px; }
-  a { color: var(--cyan); padding: 8px; }
-  fieldset { border: 0; margin: 0; padding: 0; display: flex; gap: 6px; }
-  fieldset:disabled { opacity: .5; }
-  legend { color: var(--muted); padding: 0; margin-bottom: 6px; }
-  .seg label { flex: 1; display: flex; align-items: center; justify-content: center; font-size: .95rem; }
-  .seg input { position: absolute; opacity: 0; pointer-events: none; }
-  .seg label:has(input:checked) { background: var(--cyan); color: #10232a; font-weight: 700; }
-  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; padding: 0 12px; background: var(--btn); border-radius: 10px; cursor: pointer; }
-  .row input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--cyan); }
-  #seedInput { font: 600 1rem/1 monospace; width: 9em; padding: 8px; border: 1px solid var(--muted); border-radius: 6px; background: var(--bg); color: var(--text); text-transform: uppercase; user-select: text; -webkit-user-select: text; }
-  .hint { font-size: .85rem; }
-  /* Account and leaderboards (js/arcade.js). */
-  .screen [hidden] { display: none !important; }
-  .pair { display: flex; gap: 8px; }
-  .pair button { flex: 1; }
-  .screen p.acct b { color: var(--text); }
-  #nameInput { font: inherit; font-size: 1.05rem; min-height: 48px; padding: 0 12px; border: 1px solid var(--muted); border-radius: 10px; background: var(--bg); color: var(--text); user-select: text; -webkit-user-select: text; touch-action: manipulation; }
-  #nameInput:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
-  #boardTabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-  #boardTabs button { font-size: .9rem; padding: 0 2px; }
-  #boardTabs button.on { background: var(--cyan); color: #10232a; font-weight: 700; }
-  #boardList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-  #boardList li { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 12px; border-radius: 8px; background: var(--btn); font-weight: 700; text-align: left; }
-  #boardList li.me { box-shadow: inset 0 0 0 2px var(--gold); }
-  #boardList .r { width: 1.8em; color: var(--muted); }
-  #boardList .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #boardList .s { font-family: monospace; color: var(--gold); }
-  .build { font-size: .85rem; text-align: left; }
-  #pieceInfo, #pauseInfo { color: var(--text); }
-  #pauseBtn { position: fixed; z-index: 1; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); width: 48px; padding: 0; opacity: .85; }
-  /* Active item: bottom-right, its bar fills as it charges; it glows when ready. */
-  #itemBtn { position: fixed; z-index: 1; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); width: 136px; min-height: 56px; padding: 6px 10px; display: flex; flex-direction: column; justify-content: center; gap: 6px; font-size: .8rem; line-height: 1.2; opacity: .92; }
-  #itemBtn[hidden] { display: none; }
-  #itemBtn .meter { display: block; height: 6px; border-radius: 3px; background: rgb(0 0 0 / .4); overflow: hidden; }
-  #itemBtn .meter span { display: block; height: 100%; width: calc(var(--charge, 0) * 100%); background: var(--cyan); }
-  #itemBtn.ready { background: var(--pink); color: #1a0820; font-weight: 700; animation: glow .7s ease-in-out infinite alternate; }
-  @keyframes glow { to { box-shadow: 0 0 20px var(--pink); } }
-  @media (prefers-reduced-motion: reduce) { #itemBtn.ready { animation: none; } }
-  /* Shop */
-  .shop { width: min(440px, 100%); gap: 10px; }
-  .shop-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-  .shop-head h2 { margin: 0; text-align: left; }
-  #shopCoins { font: .75rem "Press Start 2P", monospace; color: var(--gold); white-space: nowrap; }
-  #shopNote { font-size: .85rem; text-align: left; color: var(--pink); }
-  #shopItems { display: flex; flex-direction: column; gap: 8px; }
-  .card { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 12px; text-align: left; font-size: 1rem; }
-  .card .tag { grid-column: 1 / -1; font-size: .7rem; letter-spacing: .06em; color: var(--cyan); }
-  .card .price { font: .75rem "Press Start 2P", monospace; color: var(--gold); align-self: center; }
-  .card small { grid-column: 1 / -1; color: var(--muted); font-size: .85rem; }
-  .card .combo { grid-column: 1 / -1; color: var(--pink); font-size: .8rem; }
-  .card.sold { opacity: .3; }
-  /* The 3D view (js/view3d.js): its canvas over Phaser's, and the HTML text on top */
-  #view3d, #overlay3d { position: fixed; z-index: 0; pointer-events: none; }
-  #view3d[hidden], #overlay3d[hidden], #overlay3d [hidden] { display: none; }
-  #overlay3d { overflow: hidden; }
-  #flash3d { position: absolute; inset: 0; }
-  .label3d { position: absolute; font-family: "Press Start 2P", monospace; white-space: pre; }
-  .bar3d { position: absolute; width: 34px; height: 4px; margin-left: -17px; background: rgb(0 0 0 / .7); }
-  .bar3d i, #bossbar3d i { display: block; height: 100%; background: #ff3b3b; }
-  #bossbar3d { position: absolute; background: rgb(0 0 0 / .6); }
-  #bossbar3d i { background: var(--pink); }
-  /* The backpack: a grid of cells; pieces color their cells (outlined), with their icon and tier on top */
-  .backpack { --cell: 42px; display: grid; width: max-content; grid-template-columns: repeat(4, var(--cell)); grid-template-rows: repeat(var(--rows), var(--cell)); margin: 0 auto; }
-  .backpack .cell { box-sizing: border-box; margin: 1px; border: 2px solid transparent; border-radius: 4px; background: rgb(0 0 0 / .3); }
-  .backpack .piece { position: relative; display: grid; place-items: center; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 4px; background: none; container-type: size; overflow: visible; }
-  .backpack .piece img { width: 78cqw; height: 78cqh; object-fit: contain; image-rendering: pixelated; pointer-events: none; }
-  .backpack .piece img.turned { position: absolute; left: 50%; top: 50%; width: 78cqh; height: 78cqw; transform: translate(-50%, -50%) rotate(90deg); }
-  .backpack .piece i { position: absolute; right: 3px; bottom: 1px; font: .55rem "Press Start 2P", monospace; font-style: normal; color: var(--gold); text-shadow: 1px 1px 0 #000; }
-  .backpack .piece.picked { outline: 3px solid var(--gold); outline-offset: -2px; }
-  #sellBtn { flex: 2; background: var(--gold); color: #1a0820; font-weight: 700; }
-  #pieceRow[hidden], #turnBtn[hidden] { display: none; }
-  .backpack { touch-action: none; } /* dragging a piece mustn't scroll the shop */
-  .backpack .landing { margin: 1px; border-radius: 4px; background: rgb(79 240 255 / .5); pointer-events: none; }
-  .backpack .landing.bad { background: rgb(255 59 59 / .5); }
-  .backpack .piece.dragging { opacity: .4; }
-  .shop-note-hint { font-size: .8rem; color: var(--muted); }
-  .card .shape { display: inline-grid; grid-template-columns: repeat(var(--w), 7px); gap: 1px; vertical-align: middle; margin-right: 4px; }
-  .card .shape span { width: 7px; height: 7px; }
-  .card .shape span.on { background: var(--cyan); }
-  .shop-row { display: flex; gap: 8px; }
-  .shop-row button { flex: 1; font-size: .95rem; }
-  body:has(#pauseBtn:not([hidden])) { --flag-top: 56px; } /* the suggestion flag (js/arcade.js) sits under the pause button */
+  @font-face { font-family: Bungee; src: url(fonts/bungee-latin-400-normal.woff2) format("woff2"); font-display: swap; }
+  @font-face { font-family: "Barlow Semi Condensed"; font-weight: 400; src: url(fonts/barlow-semi-condensed-latin-400-normal.woff2) format("woff2"); font-display: swap; }
+  @font-face { font-family: "Barlow Semi Condensed"; font-weight: 600; src: url(fonts/barlow-semi-condensed-latin-600-normal.woff2) format("woff2"); font-display: swap; }
+  :root { --ink: #1c1024; --panel: #2c1a3a; --cell: #3d2850; --gold: #ffd23b; --cyan: #4ff0ff; --pink: #ff4fd8; --cream: #fff3dc; --soft: #d6c4de; --t: max(10px, env(safe-area-inset-top)); --b: max(14px, env(safe-area-inset-bottom)); --l: max(12px, env(safe-area-inset-left)); --r: max(12px, env(safe-area-inset-right)); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); color: var(--cream); font: 400 17px/1.35 "Barlow Semi Condensed", "Arial Narrow", sans-serif; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
+  [hidden] { display: none !important; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  h1, h2, .big { font-family: Bungee, sans-serif; font-weight: 400; line-height: 1; margin: 0; text-wrap: balance; }
+  button { font: 600 1.05rem/1.1 "Barlow Semi Condensed", sans-serif; color: var(--cream); background: var(--cell); border: 3px solid var(--ink); border-radius: 14px; min-height: 48px; padding: 8px 18px; cursor: pointer; touch-action: manipulation; }
+  button:hover:not(:disabled) { filter: brightness(1.12); } button:active:not(:disabled) { transform: translateY(2px); } button:focus-visible, label:focus-within { outline: 3px solid var(--cyan); outline-offset: 2px; }
+  button.go { font: 400 1.35rem/1 Bungee, sans-serif; color: var(--ink); background: var(--gold); min-height: 60px; }
+  button:disabled { cursor: default; color: #9d8aa8; }
+  .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; padding: var(--t) var(--r) var(--b) var(--l); }
+
+  #load { justify-content: center; background: var(--ink); gap: 18px; } #load div { width: 200px; height: 10px; border-radius: 9px; background: var(--cell); overflow: hidden; } #loadBar { display: block; height: 100%; width: 0; background: var(--gold); }
+  #menu { justify-content: space-between; pointer-events: none; } #menu > * { pointer-events: auto; }
+  #menu h1 { margin-top: 5vh; font-size: min(17vw, 11vh, 104px); text-align: center; color: var(--gold); -webkit-text-stroke: .16em var(--ink); paint-order: stroke fill; line-height: .92; } #menu h1 span { display: block; color: var(--cream); font-size: .8em; }
+  .col { width: min(100%, 380px); display: grid; gap: 10px; }
+  .pickera { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 4px 4px 16px; background: var(--ink); border-radius: 16px; font-weight: 600; } .pickera select { flex: 1; min-width: 0; min-height: 46px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--cream); color: var(--ink); font: inherit; cursor: pointer; }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; border: 0; margin: 0; padding: 4px; background: var(--ink); border-radius: 16px; } .seg label { position: relative; display: grid; place-items: center; min-height: 46px; border-radius: 12px; font-weight: 600; cursor: pointer; } .seg input { position: absolute; opacity: 0; } .seg label:has(:checked) { background: var(--cream); color: var(--ink); }
+  .tog { display: flex; gap: 8px; } .tog label { flex: 1; min-height: 46px; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--ink); border-radius: 14px; font-weight: 600; cursor: pointer; } .tog input { width: 20px; height: 20px; accent-color: var(--gold); }
+  .links { display: flex; gap: 8px; } .links a { flex: 1; display: grid; place-items: center; min-height: 44px; color: var(--cream); background: rgb(28 16 36 / .82); border-radius: 12px; font-weight: 600; text-decoration: none; } .links a:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
+  .hint { margin: 0; text-align: center; background: rgb(28 16 36 / .82); border-radius: 12px; padding: 8px 12px; }
+
+  #hud { position: fixed; inset: var(--t) var(--r) auto var(--l); display: none; justify-content: space-between; align-items: flex-start; pointer-events: none; } body[data-screen=play] #hud, body[data-screen=pause] #hud { display: flex; }
+  #hud > div { display: grid; gap: 5px; justify-items: start; } .pill { display: inline-flex; align-items: center; gap: 6px; background: rgb(28 16 36 / .78); border-radius: 10px; padding: 3px 10px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .hearts { display: inline-flex; flex-wrap: wrap; gap: 3px; max-width: 210px; } .hearts i { width: 25px; height: 23px; background: #56405f; clip-path: path("M12.5 22C2 14 0 9.500 0 6.500C0 2.500 3 0 6.500 0C9 0 11.500 1.500 12.500 4C13.500 1.500 16 0 18.500 0C22 0 25 2.500 25 6.500C25 9.500 23 14 12.500 22Z"); } .hearts i.on { background: linear-gradient(150deg, #ff9ab0, #ff3a5e 45%, #b81c48); } .hearts i.sh { clip-path: path("M12.500 0L23 3.500V11C23 17 18 21 12.500 23C7 21 2 17 2 11V3.500Z"); } .hearts i.sh.on { background: linear-gradient(150deg, #d8ffff, #4fd8ff 45%, #2a80c0); }
+  .c { display: inline-block; width: .95em; height: .95em; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff2a0, #f0b030 55%, #9a5c10); border: 2px solid var(--ink); vertical-align: -.12em; margin-right: 3px; }
+  #pauseBtn { pointer-events: auto; width: 48px; padding: 0; background: rgb(28 16 36 / .78); } #pauseBtn::before { content: ""; display: block; margin: auto; width: 16px; height: 18px; border-inline: 5px solid var(--cream); }
+  #boss { position: fixed; top: calc(var(--t) + 66px); left: 50%; translate: -50%; width: min(78vw, 460px); text-align: center; pointer-events: none; } #bossName { font: 400 .95rem Bungee; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; } #bossMarks { position: relative; height: 14px; border: 3px solid var(--ink); border-radius: 9px; background: #4a1a30; overflow: hidden; } #bossBar { height: 100%; background: linear-gradient(#ff8a8a, #e02848); } #bossMarks[data-n="2"]::after, #bossMarks[data-n="3"]::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent calc(50% - 1px), var(--ink) 0 calc(50% + 1px), transparent 0); } #bossMarks[data-n="3"]::after { background: linear-gradient(90deg, transparent calc(33.300% - 1px), var(--ink) 0 calc(33.300% + 1px), transparent 0 calc(66.600% - 1px), var(--ink) 0 calc(66.600% + 1px), transparent 0); }
+  body:not([data-screen=play]) :is(#boss, #item) { display: none; }
+  #item { position: fixed; right: var(--r); bottom: var(--b); width: 78px; height: 78px; padding: 0; border-radius: 50%; background: conic-gradient(var(--cyan) calc(var(--k, 0) * 360deg), #4a3a5a 0); } #item img { width: 60px; height: 60px; margin: 6px; border-radius: 50%; background: var(--panel); padding: 7px; opacity: .6; display: block; } #item.ready { background: var(--gold); animation: pop 1s infinite; } #item.ready img { opacity: 1; } @keyframes pop { 50% { transform: scale(1.09); } }
+
+  #shop, #pause, #end { background: rgb(28 16 36 / .86); } #pause, #end { justify-content: center; gap: 18px; } #pause h2, #end h2 { font-size: min(11vw, 52px); color: var(--gold); text-align: center; }
+  #shop { overflow-y: auto; touch-action: pan-y; } .shop { width: 100%; max-width: 900px; margin: auto; display: grid; gap: 10px; grid-template: "head" "cards" "bag" "acts" / 1fr; }
+  .head { grid-area: head; display: flex; align-items: center; gap: 12px; justify-content: space-between; } .head h2 { font-size: min(5vw, 1.4rem); color: var(--gold); } .head h2 { white-space: nowrap; } @media (max-width: 460px) { .head { gap: 6px; } .head .hearts { zoom: .7; } } .head span.big { font-size: 1.3rem; white-space: nowrap; }
+  #cards { grid-area: cards; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .card { display: grid; grid-template: "im nm" auto "ds ds" 1fr "sz sz" auto "cb cb" auto "pr pr" auto / 54px 1fr; gap: 3px 8px; align-items: center; text-align: left; padding: 9px; background: var(--panel); border-color: #57406a; min-height: 136px; } .card.local { border-color: #c8583e; background: #42203a; } .card img { grid-area: im; width: 54px; height: 54px; } .nm { grid-area: nm; font-size: 1.08rem; } .nm em, .piece em { font: 400 .8rem Bungee; color: var(--gold); } .ds { grid-area: ds; font-weight: 400; font-size: .95rem; line-height: 1.22; color: var(--soft); align-self: start; } .sz { grid-area: sz; justify-self: start; display: flex; align-items: center; gap: 7px; min-height: 36px; font-size: .92rem; } .sz[data-spin] { background: #57406a; border-radius: 10px; padding: 0 10px; } .sz svg { width: 18px; fill: none; stroke: var(--gold); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; } .card:not(:disabled) :is(img, .sz) { touch-action: none; cursor: grab; -webkit-touch-callout: none; -webkit-user-drag: none; } .card.gone { opacity: .5; } #bag.in { box-shadow: 0 0 0 4px #58c878; } .mini { display: grid; grid-auto-rows: 11px; gap: 2px; } .mini i { background: #c890d8; border-radius: 3px; } .cb, .ov { grid-area: cb; font-size: .9rem; color: var(--cyan); } .ov { color: #ff9f7a; } .pr { grid-area: pr; font: 400 1.05rem Bungee; background: var(--gold); color: var(--ink); border-radius: 9px; text-align: center; padding: 6px; } .card:disabled .pr { background: #57406a; color: var(--soft); } .card:disabled img { opacity: .55; }
+  .bagbox { grid-area: bag; display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; background: var(--panel); border-radius: 16px; padding: 10px; } #bag { --s: clamp(34px, 10.500vw, 48px); display: grid; grid: auto-flow var(--s) / repeat(4, var(--s)); grid-auto-rows: var(--s); gap: 3px; background: #7a3a8a; padding: 6px; border-radius: 12px; border: 3px solid var(--ink); } #bag s { background: #4c2458; border-radius: 6px; } .piece { position: relative; min-height: 0; padding: 0; border-width: 2px; border-radius: 9px; background: #a868b8; display: grid; place-items: center; overflow: hidden; } .piece img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 3px; } .piece em { position: absolute; right: 3px; bottom: 1px; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; } .piece.sel { border-color: var(--gold); background: #c890d8; } #bag s.yes { background: #58c878; } #bag s.no { background: #d84858; }
+  .piece.in { background: none; border: 0; overflow: visible; pointer-events: none; touch-action: none; cursor: grab; border-radius: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .piece .t { position: absolute; background: #a868b8; border-radius: 7px; pointer-events: auto; } .piece.sel .t { background: #c890d8; } .piece.sel.in img { filter: drop-shadow(0 0 3px var(--gold)); } .piece.in img { pointer-events: none; padding: 5px; -webkit-user-drag: none; } .piece.ell img { inset: 14%; width: 72%; height: 72%; } .piece.gone { opacity: .25; } .piece.held { position: fixed; z-index: 20; filter: drop-shadow(0 8px 8px rgb(0 0 0 / .5)); opacity: .92; }
+  .piece.act { width: 56px; height: 56px; border-radius: 50%; }
+  .side { display: grid; gap: 8px; min-width: 0; } #bagInfo p { margin: 2px 0 6px; color: var(--soft); line-height: 1.25; } #bagInfo button { min-height: 44px; padding: 4px 12px; } #bagInfo.sel { order: -1; } #bagInfo .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 5px 0; } #power { display: grid; gap: 4px; } #power small { font-size: .9rem; color: var(--soft); } .meter { position: relative; height: 12px; border-radius: 9px; background: var(--ink); overflow: hidden; } .meter b { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, var(--cyan), var(--pink)); }
+  .acts { position: sticky; bottom: 0; grid-area: acts; padding: 6px 0; background: var(--ink); border-radius: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .acts .go { grid-column: 1 / -1; }
+  @media (min-width: 760px) { .shop { grid-template: "head head" "cards bag" "cards acts" / 1.25fr 1fr; } }
+  @media (max-height: 520px) { #menu .hint { display: none; } #menu { flex-direction: row; align-items: center; gap: 20px; } #menu h1 { margin: 0; font-size: min(24vh, 11vw); flex: 1; } #boss { top: var(--t); width: min(44vw, 380px); } }
+  #endStats { list-style: none; margin: 0; padding: 0; display: flex; gap: 26px; text-align: center; color: var(--soft); } #endStats b { display: block; font: 400 1.6rem Bungee; color: var(--cream); }
+  @media (min-aspect-ratio: 1/1) { #hud > div:nth-child(2) { margin: 0 auto 0 12px; justify-items: start !important; } #boss { top: calc(var(--t) + 74px); left: var(--l); translate: none; width: min(25vw, 300px); text-align: left; } } /* beside the road, not over it */
+  @media (prefers-reduced-motion: reduce) { #item.ready { animation: none; } }
 </style>
-<script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 </head>
-<body>
-<div id="ui">
-  <section class="screen" id="main">
-    <h1>REWIND<br>PATROL</h1>
-    <p>An 80s cop. A busted time machine. Every army in history.</p>
-    <p id="mainBest"></p>
-    <button data-action="resumeRun" id="continueBtn" hidden></button>
-    <button class="primary" data-action="play" id="playBtn">Play</button>
-    <div class="pair"><button data-action="daily">Daily patrol</button><button data-action="story" id="storyBtn" hidden>Story &amp; seed</button></div>
-    <p class="hint">Today's run: the same seed for everyone, on Normal. Best score of the day wins.</p>
-    <div class="pair"><button data-action="board">Leaderboard</button><button data-action="settings">Settings</button></div>
-    <button class="signin" data-action="signin" hidden>Sign in with Google</button>
-    <p class="hint signin" hidden>Sign in to post your scores and keep your best on any device.</p>
-    <p class="acct" hidden>Playing as <b class="acctName"></b></p>
-    <div class="pair acct" hidden><button data-action="rename">Change name</button><button data-action="signout">Sign out</button></div>
-    <p class="hint acctMsg" hidden></p>
-    <a href="../">&larr; Back to Arcade</a>
-  </section>
-  <section class="screen" id="board" hidden>
-    <h2>LEADERBOARD</h2>
-    <div id="boardTabs">
-      <button data-board="easy">Easy</button>
-      <button data-board="normal">Normal</button>
-      <button data-board="hard">Hard</button>
-      <button data-board="daily">Today</button>
-    </div>
-    <p class="hint" id="boardInfo">Each player's best score.</p>
-    <ol id="boardList"></ol>
-    <p id="boardYou"></p>
-    <button class="signin" data-action="signin" hidden>Sign in with Google to join</button>
-    <button class="primary" data-action="back">Back</button>
-  </section>
-  <section class="screen" id="nameScreen" hidden>
-    <h2>PLAYER NAME</h2>
-    <p>Other players see this on the leaderboard.</p>
-    <input type="text" id="nameInput" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Player name">
-    <p class="hint" id="nameErr"></p>
-    <button class="primary" data-action="saveName">Save</button>
-    <button data-action="back">Cancel</button>
-  </section>
-
-  <section class="screen story" id="story" hidden>
-    <h2>NEON CITY, 1986</h2>
-    <p>Officer Vega answers a break-in call at Chronotech Labs and grabs the strange device on the workbench. One blinding flash later, he's walking down a road somewhere in time with the lab's prototype time drive clipped to his duty belt.</p>
-    <p>The drive is busted. Its five missing parts are scattered through the past and the future, and every army that spots a time-traveling cop wants him gone.</p>
-    <p>Every run takes a different path: five timelines out of eleven, from the Stone Age to 3000 AD. Each has two levels of five back-to-back waves, with a boss at the end of every level. Beat a mini-boss and you might get a bonus chase on horseback (or chariot, boat, raptor, hoverbike, starfighter...). Grab the coins enemies drop, gear up at the market, recover the parts, and get back to 1986. Or keep going, and see how long you last.</p>
-    <p class="hint">Drag anywhere to move (mouse or arrow keys on a computer). Vega fires automatically. Donuts heal; coffee from a mid-boss heals fully. Active items charge as you take enemies down: tap the item button (or press Space) when it glows.</p>
-    <label class="row">Run seed <input id="seedInput" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
-    <p class="hint">Same seed, same timelines and shop rolls. Share it to race a friend on the same run.</p>
-    <button class="primary" data-action="start">Start patrol</button>
-    <button data-action="menu">Back</button>
-  </section>
-
-  <section class="screen shop" id="shop" hidden>
-    <div class="shop-head"><h2 id="shopTitle">MARKET</h2><span id="shopCoins"></span></div>
-    <div class="pack-wrap" id="shopLoadout" aria-label="Your backpack"></div>
-    <p class="shop-note-hint">Tap a piece to read, turn or sell it; drag it to move it.</p>
-    <p class="build" id="pieceInfo" hidden></p>
-    <div class="shop-row" id="pieceRow" hidden><button id="turnBtn" data-action="turn">Turn &#8635;</button><button id="sellBtn" data-action="sell"></button></div>
-    <p id="shopNote"></p>
-    <div id="shopItems"></div>
-    <div class="shop-row">
-      <button id="rerollBtn" data-action="reroll">Reroll</button>
-      <button id="healBtn" data-action="heal">Coffee</button>
-    </div>
-    <p class="build" id="shopBuild"></p>
-    <button class="primary" data-action="continue">Next stage &rarr;</button>
-  </section>
-
-  <section class="screen" id="settings" hidden>
-    <h2>SETTINGS</h2>
-    <fieldset class="seg" id="difficulty">
-      <legend>Difficulty</legend>
-      <label><input type="radio" name="difficulty" value="easy">Easy</label>
-      <label><input type="radio" name="difficulty" value="normal">Normal</label>
-      <label><input type="radio" name="difficulty" value="hard">Hard</label>
-    </fieldset>
-    <fieldset class="seg" id="graphics">
-      <legend>Graphics</legend>
-      <label><input type="radio" name="graphics" value="2d">2D</label>
-      <label><input type="radio" name="graphics" value="3d">3D (beta)</label>
-    </fieldset>
-    <p class="hint" id="difficultyHint" hidden>Difficulty can be changed from the main menu.</p>
-    <label class="row">Sound <input type="checkbox" id="sound"></label>
-    <button data-action="back">Back</button>
-  </section>
-
-  <section class="screen" id="pause" hidden>
-    <h2>PAUSED</h2>
-    <div class="pack-wrap" id="pauseLoadout" aria-label="Your backpack"></div>
-    <p class="build" id="pauseInfo"></p>
-    <p class="build" id="pauseBuild"></p>
-    <button class="primary" data-action="resume">Resume</button>
-    <button data-action="settings">Settings</button>
-    <button data-action="quit" id="quitBtn">Main menu</button>
-  </section>
-
-  <section class="screen" id="choice" hidden>
-    <h2>TIME DRIVE FIXED!</h2>
-    <p>All five parts are back in. Officer Vega can go home to 1986 and close the case, or keep patrolling history for a high score.</p>
-    <p class="hint">Endless: a new timeline every 10 waves, tougher each time, until you run out of HP.</p>
-    <button class="primary" data-action="home">Return to 1986</button>
-    <button data-action="endless">Go endless</button>
-  </section>
-
-  <section class="screen" id="end" hidden>
-    <h2 id="endTitle"></h2>
-    <p id="endText"></p>
-    <p class="build" id="endBuild"></p>
-    <p id="endRank"></p>
-    <button class="primary" data-action="again">Play again</button>
-    <button class="signin" data-action="signin" hidden>Sign in to post your best</button>
-    <div class="pair"><button data-action="board">Leaderboard</button><button data-action="menu">Main menu</button></div>
-  </section>
-</div>
-<button id="pauseBtn" aria-label="Pause" hidden>&#10074;&#10074;</button>
-<button id="itemBtn" hidden><span id="itemName"></span><span class="meter"><span></span></span></button>
-
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-<script src="assets/sprites/list.js"></script>
-<script src="js/data.js"></script>
-<script src="js/art.js"></script>
-<script src="js/arcade.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/view3d.js"></script>
-<script src="js/game.js"></script>
+<body data-screen="load">
+<canvas id="game" aria-label="The road"></canvas>
+<div id="hud"><div><span class="hearts" id="hearts" role="img"></span><span class="pill"><i class="c"></i><span id="coins">0</span></span></div><div style="justify-items:center"><span class="pill" id="wave"></span><span class="pill" id="score"></span></div><button id="pauseBtn" aria-label="Pause"></button></div>
+<div id="boss" hidden><div id="bossName"></div><div id="bossMarks"><div id="bossBar"></div></div></div>
+<button id="item" hidden><img id="itemIcon" alt=""></button>
+<div class="screen" id="load"><div class="big" style="width:auto;height:auto;background:none">Winding the clock</div><div><i id="loadBar"></i></div></div>
+<main class="screen" id="menu" hidden>
+  <h1><span>Rewind</span>Patrol</h1>
+  <div class="col">
+    <p class="hint">Drag anywhere to move, or use the mouse or arrow keys. Vega fires automatically.</p>
+    <fieldset class="seg" aria-label="Difficulty"><label><input type="radio" name="diff" value="easy">Easy</label><label><input type="radio" name="diff" value="normal">Normal</label><label><input type="radio" name="diff" value="hard">Hard</label></fieldset>
+    <label class="pickera">Start in <select id="from"></select></label>
+    <button class="go" id="start">Start patrol</button>
+    <div class="tog"><label><input type="checkbox" data-set="music">Music</label><label><input type="checkbox" data-set="sound">Sound</label></div>
+    <nav class="links"><a href="../../">&larr; Arcade</a><a href="../classic/">Classic version</a></nav>
+  </div>
+</main>
+<div class="screen" id="play" hidden style="pointer-events:none"></div>
+<section class="screen" id="shop" hidden aria-label="Market"><div class="shop">
+  <div class="head"><h2 id="shopName">Roman market</h2><span class="hearts" id="shopHp"></span><span class="big"><i class="c"></i><span id="shopCoins"></span></span></div>
+  <div id="cards"></div>
+  <div class="bagbox"><div id="bag"></div><div class="side"><div id="power"></div><div id="bagInfo"></div><div id="bagItem"></div></div></div>
+  <div class="acts"><button id="reroll"></button><button id="heal"></button><button class="go" id="leave">Next level</button></div>
+</div></section>
+<section class="screen" id="pause" hidden><h2>Paused</h2><div class="col"><button class="go" id="resume">Keep going</button><div class="tog"><label><input type="checkbox" data-set="music">Music</label><label><input type="checkbox" data-set="sound">Sound</label></div><button id="quit">Leave this run</button></div></section>
+<section class="screen" id="end" hidden><h2 id="endTitle"></h2><ul id="endStats"></ul><div class="col"><button class="go" id="again">Try again</button><button id="toMenu">Menu</button></div></section>
+<script src="../js/data.js"></script>
+<script src="js/pen.js"></script><script src="js/balance.js"></script><script src="js/people.js"></script><script src="js/bosses.js"></script><script src="js/rome.js"></script><script src="js/top.js"></script><script src="js/worlds/world.js"></script><script src="js/worlds/england.js"></script><script src="js/worlds/caribbean.js"></script><script src="js/worlds/west.js"></script><script src="js/worlds/japan.js"></script><script src="js/worlds/norse.js"></script><script src="js/worlds/stone.js"></script><script src="js/worlds/chrome.js"></script><script src="js/worlds/waste.js"></script><script src="js/worlds/mars.js"></script><script src="js/worlds/star.js"></script><script src="js/icons.js"></script><script src="js/view.js"></script><script src="js/sound.js"></script><script src="js/game.js"></script><script src="js/gadgets.js"></script><script src="js/ui.js"></script>
 </body>
 </html>

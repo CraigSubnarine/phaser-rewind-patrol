@@ -1,7 +1,8 @@
-// The rules of play. The road is 600 wide and 900 deep: small y is far away, Vega walks the nearer half. Times are ms.
+// The rules of play. The road is 600 wide and 900 deep: seen from above; soldiers come from small y, Vega walks the lower half. Times are ms.
 const G = { t: 0, clock: 0, scroll: 0, streak: 0, foes: [], shots: [], bolts: [], picks: [], fx: [], floats: [], marks: [], fallen: [], partners: [], props: [], timers: [], me: null, boss: null, P: BASE_STATS, on: false,
   motes: Array.from({ length: 26 }, () => ({ x: Math.random(), y: Math.random(), z: Math.random(), k: Math.random() * 9 })) };
 const E = ERAS[0]; // Rome: the first timeline to be rebuilt
+const SHOT_R = 7; // an enemy shot hurts at its tip, the ringed part
 const rand = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0], drop1 = (list, o) => { const i = list.indexOf(o); if (i >= 0) list.splice(i, 1); };
 const after = (ms, fn) => G.timers.push({ at: G.t + ms, fn });
 const level = () => Math.ceil(G.stage / 5), eraNo = () => Math.floor((G.stage - 1) / STAGES_PER_ERA);
@@ -49,14 +50,14 @@ function startStage(n) {
 
 // How a formation comes on: marching down the road from the city, streaming in from both sides, or in two wings.
 const ENTRANCES = [
-  (r, c, hx) => ({ fromX: hx, fromY: -1150 - r * 110, wait: r * 160 }),
+  (r, c, hx) => ({ fromX: hx, fromY: -520 - r * 110, wait: r * 160 }),
   (r, c, hx) => ({ fromX: hx < 300 ? -190 : 790, fromY: 40 + r * 60, wait: Math.abs(hx - 300) * 2.2 + r * 120 }),
-  (r, c, hx) => ({ fromX: 300 + (hx - 300) * 0.12, fromY: -1300, wait: (r * 7 + c) * 55 }),
+  (r, c, hx) => ({ fromX: 300 + (hx - 300) * 0.12, fromY: -640, wait: (r * 7 + c) * 55 }),
 ];
 function spawnWave(s) {
   const st = STAGES[s]; G.left = 0; G.waveOn = true; G.nextCharge = G.t + 3000; G.nextShot = G.t + 1600;
-  if (st.formation) { const rows = st.formation, cols = Math.max(...rows.map(r => r.length)), enter = ENTRANCES[G.stage % 3]; rows.forEach((row, r) => [...row].forEach((role, c) => { if (role === '.') return; const hx = 300 + (c - (cols - 1) / 2) * 76, w = enter(r, c, hx); foe(w.fromX, w.fromY, role, { mode: 'hold', homeX: hx, homeY: 110 + r * 78, ...w, born: G.et + w.wait, ms: 1700 }); })); }
-  if (st.stream) { const d0 = st.formation ? 3000 : 0; st.stream.forEach((row, i) => [...row].forEach((role, k) => { G.left++; after(d0 + i * 2800 + k * 270, () => { G.left--; foe(300, -900, role, { mode: 'stream', age: 0, side: i % 2 ? -1 : 1, phase: i * 0.9 }); }); })); }
+  if (st.formation) { const rows = st.formation, cols = Math.max(...rows.map(r => r.length)), enter = ENTRANCES[G.stage % 3]; rows.forEach((row, r) => [...row].forEach((role, c) => { if (role === '.') return; const hx = 300 + (c - (cols - 1) / 2) * 76, w = enter(r, c, hx); foe(w.fromX, w.fromY, role, { mode: 'hold', homeX: hx, homeY: 80 + r * 84, ...w, born: G.et + w.wait, ms: 1700 }); })); }
+  if (st.stream) { const d0 = st.formation ? 3000 : 0; st.stream.forEach((row, i) => [...row].forEach((role, k) => { G.left++; after(d0 + i * 2800 + k * 270, () => { G.left--; foe(300, -520, role, { mode: 'stream', age: 0, side: i % 2 ? -1 : 1, phase: i * 0.9 }); }); })); }
 }
 function foe(x, y, role, o) { const hp = soldierHp(level()) * ROLES[role].hp, e = { x, y, z: 0, role, hp, maxHp: hp, step: Math.random(), vx: 0, hitT: 0, ...o }; G.foes.push(e); return e; }
 
@@ -69,9 +70,9 @@ function fire() {
   if (G.t < G.nextFire) return;
   G.nextFire = G.t + fireDelay(); G.volleys++; m.kick = 1; sound.beep(880 + Math.random() * 60, 45, 0.016, 320);
   const each = dmgNow() * shotTotal(P.shots) / P.shots;
-  for (let i = 0; i < P.shots; i++) bolt(m.x + (i - (P.shots - 1) / 2) * 13, m.y - 14, (i - (P.shots - 1) / 2) * 0.1, each);
-  if (P.longbowEvery && G.volleys % P.longbowEvery === 0) bolt(m.x, m.y - 14, 0, P.longMult * dmgNow(), { arrow: true, pierce: 99 });
-  if (G.volleys % 2 === 0) for (const w of G.partners) { w.kick = 1; bolt(w.x, w.y - 14, 0, P.partnerDmg * P.dmg * P.scale, { pierce: P.partnerPierce }); }
+  for (let i = 0; i < P.shots; i++) bolt(m.x + 8 + (i - (P.shots - 1) / 2) * 13, m.y - 50, (i - (P.shots - 1) / 2) * 0.1, each);
+  if (P.longbowEvery && G.volleys % P.longbowEvery === 0) bolt(m.x + 8, m.y - 50, 0, P.longMult * dmgNow(), { arrow: true, pierce: 99 });
+  if (G.volleys % 2 === 0) for (const w of G.partners) { w.kick = 1; bolt(w.x + 8, w.y - 50, 0, P.partnerDmg * P.dmg * P.scale, { pierce: P.partnerPierce }); }
 }
 function hurtFoe(e, d, b) {
   if (e.hp <= 0) return;
@@ -79,7 +80,7 @@ function hurtFoe(e, d, b) {
   if (boss) d *= P.bossDmg;
   if (Math.random() < P.crit) { crit = true; d *= boss && P.bossCritMult ? P.bossCritMult : P.critMult; float('CRIT', e.x, e.y - 20, '#ffd23b'); }
   e.hp -= d; e.hitT = 70;
-  if (b) sparks(b.x, b.y, boss ? 110 : 62, 4, crit ? '#ffd23b' : '#8ff6ff');
+  if (b) sparks(b.x, b.y, 10, 4, crit ? '#ffd23b' : '#8ff6ff');
   if (boss) { e.flashT = 60; G.charge2 = (G.charge2 || 0) + 0.1; if (G.charge2 >= 1) { G.charge2 = 0; charge(1); } sound.sample('boss', 0.35, 1, 0.14); if (e.hp <= 0) bossDown(); }
   else if (e.hp <= 0) killFoe(e, true); else { e.push = 9; sound.beep(620, 25, 0.02); }
 }
@@ -90,7 +91,7 @@ const ring = (x, y, z, r, col, life = 420) => G.fx.push({ kind: 'ring', x, y, z,
 
 function killFoe(e, mine) {
   drop1(G.foes, e);
-  G.fallen.push({ x: e.x, y: e.y, z: e.z + 2, vx: rand(-90, 90), vy: -rand(120, 230), vz: rand(230, 340), rot: 0, spin: rand(-7, 7), a: 1, age: 0, sh: view.soldier(e.role, e.step, 0) }); // knocked back, dissolving into time
+  G.fallen.push({ x: e.x, y: e.y, z: 2, vx: rand(-90, 90), vy: -rand(120, 230), vz: rand(230, 340), rot: 0, spin: rand(-7, 7), a: 1, age: 0, sh: view.soldier(e.role, e.step, 0) }); // knocked back, dissolving into time
   sparks(e.x, e.y, 60, 9, pick(['#ffd23b', '#ff4fd8', '#4ff0ff'])); ring(e.x, e.y, 50, 70, '#4ff0ff', 300); sound.sample('hit', 0.45); sound.boom(80, 0.05);
   if (!mine) return;
   G.kills++; score(100 * (eraNo() + 1) * ROLES[e.role].score); charge(1);
@@ -102,20 +103,21 @@ function score(n) { G.score += n; hud(); }
 
 // ---- enemies ----
 const toMe = (x, y) => Math.atan2(G.me.x - x, G.me.y - y); // 0 = straight at the camera
-function shoot(x, y, kind, speed, a, z = 58) { G.shots.push({ x, y, z, kind, vx: Math.sin(a) * speed, vy: Math.cos(a) * speed }); }
+function shoot(x, y, kind, speed, a) { G.shots.push({ x, y, kind, vx: Math.sin(a) * speed, vy: Math.cos(a) * speed }); }
 const easeOut = k => 1 - (1 - k) ** 3;
 function moveFoes(dt) {
   const sway = Math.sin(G.et / 900) * 46, S = G.diff.shotSpeed;
   for (const e of [...G.foes]) {
     const ox = e.x, oy = e.y;
     if (e.mode === 'hold') { const k = clamp((G.et2(e.born)) / e.ms, 0, 1); e.settled = k >= 1; e.x = lerp(e.fromX, e.homeX + sway, easeOut(k)); e.y = lerp(e.fromY, e.homeY + Math.sin(G.et / 600 + e.homeX) * 5, easeOut(k)); }
-    else if (e.mode === 'stream') { e.age += dt; e.y = -900 + (e.age < 1.5 ? e.age * 600 : 900 + (e.age - 1.5) * 150); const k = clamp((e.y + 400) / 500, 0, 1); e.x = 300 + k * e.side * Math.sin(e.age * 1.6 + e.phase) * 215; if (e.y > 980) { drop1(G.foes, e); continue; } }
-    else if (e.dive) { e.x += e.dvx * dt; e.y += e.dvy * dt; if (Math.random() < dt * 22) puff(e.x, e.y); if (e.y > 990) { if (e.homeX === undefined) { drop1(G.foes, e); continue; } Object.assign(e, { mode: 'hold', dive: false, fromX: e.homeX, fromY: -1100, born: G.et, ms: 1900 }); } }
+    else if (e.mode === 'stream') { e.age += dt; e.y = -520 + (e.age < 1.2 ? e.age * 430 : 516 + (e.age - 1.2) * 150); const k = clamp((e.y + 400) / 500, 0, 1); e.x = 300 + k * e.side * Math.sin(e.age * 1.6 + e.phase) * 215; if (e.y > 980) { drop1(G.foes, e); continue; } }
+    else if (e.dive) { e.x += e.dvx * dt; e.y += e.dvy * dt; if (Math.random() < dt * 22) puff(e.x, e.y); if (e.y > 990) { if (e.homeX === undefined) { drop1(G.foes, e); continue; } Object.assign(e, { mode: 'hold', dive: false, fromX: e.homeX, fromY: -560, born: G.et, ms: 1900 }); } }
     e.push = Math.max(0, (e.push || 0) - dt * 60);
     e.vx = lerp(e.vx, (e.x - ox) / Math.max(dt, 0.001), 0.2); e.step += Math.max(0.5, Math.hypot(e.x - ox, (e.y - oy) || 0) / Math.max(dt, 0.001) / 190) * dt; e.z = 0;
     if (e.windup && G.et >= e.windup) { const vy = 440; Object.assign(e, { windup: 0, mode: 'run', dive: true, dvy: vy, dvx: clamp((G.me.x - e.x) * vy / Math.max(200, G.me.y - e.y), -420, 420) }); sound.beep(280, 90, 0.03, 180); }
-    if (e.snipeAt && G.et >= e.snipeAt) { e.snipeAt = 0; shoot(e.x, e.y + 14, 'arrow', S * 1.4, toMe(e.x, e.y + 14)); sound.beep(1400, 50, 0.02, 500); }
-    const m = G.me; if (!m.gone && Math.abs(e.x - m.x) < 32 && Math.abs(e.y - m.y) < 24 && hitMe()) killFoe(e, false);
+    if (e.snipeAt && G.et >= e.snipeAt) { e.snipeAt = 0; shoot(e.x, e.y + 44, 'arrow', S * 1.4, toMe(e.x, e.y + 44)); sound.beep(1400, 50, 0.02, 500); }
+    const m = G.me; e.face = lerp(e.face || 0, clamp(-toMe(e.x, e.y), -0.7, 0.7) * (e.mode === 'stream' ? 0.4 : 0.8), 0.08); // they turn to face Vega
+    if (!m.gone && Math.hypot(e.x - m.x, e.y - m.y) < HIT[e.role] + HIT.vega - 5 && hitMe()) killFoe(e, false);
   }
   if (G.me.gone) return;
   const press = (1 + 0.2 * eraNo() + 0.04 * ((G.stage - 1) % STAGES_PER_ERA)) * G.diff.fire * (G.stage < 5 ? 0.75 : 1); // the first waves go easy
@@ -123,28 +125,28 @@ function moveFoes(dt) {
   if (G.t > G.nextShot) {
     const can = G.foes.filter(x => x.role !== 'C' && !x.snipeAt && x.y > 0 && x.y < 620); G.nextShot = G.t + (can.length ? 1000 : 300) / press; const e = pick(can); if (!e) return;
     const lob = clamp(toMe(e.x, e.y) * 0.5, -0.5, 0.5);
-    if (e.role === 'S') e.snipeAt = G.et + 520; else if (e.role === 'H') for (const d of [-0.3, 0, 0.3]) shoot(e.x, e.y + 16, 'pilum', S * 0.9, lob + d); else shoot(e.x, e.y + 14, 'pilum', S, lob);
+    if (e.role === 'S') e.snipeAt = G.et + 520; else if (e.role === 'H') for (const d of [-0.3, 0, 0.3]) shoot(e.x, e.y + 44, 'pilum', S * 0.9, lob + d); else shoot(e.x - 28, e.y + 50, 'pilum', S, lob);
   }
 }
 
 function spawnBoss(main) {
   const cfg = main ? E.boss : E.mid, hp = bossHealth(main, eraNo(), G.diff);
   banner(cfg.name.replace('\n', ' '), 2200, '#ff5a6a');
-  G.boss = { cfg, main, x: 300, y: -1100, hp, maxHp: hp, phase: 0, step: 0, age: 0, wind: 0, run: 0.01, hurtT: 0, flashT: 0, born: G.t, ready: false, sweep: 1, role: 'B' };
+  G.boss = { cfg, main, x: 300, y: -640, hp, maxHp: hp, phase: 0, step: 0, age: 0, wind: 0, run: 0.01, hurtT: 0, flashT: 0, born: G.t, ready: false, sweep: 1, role: 'B' };
   G.nextCharge = Infinity; bossHud();
 }
 function moveBoss(dt) {
   const b = G.boss; if (!b) return; const cfg = b.cfg, sp = G.diff.shotSpeed / 250;
   b.age += dt * 1000; b.hurtT -= dt * 1000; b.flashT -= dt * 1000; const ox = b.x;
-  if (!b.ready) { const k = clamp((G.t - b.born) / 2600, 0, 1); b.y = lerp(-1100, 215, easeOut(k)); b.run += dt * 1.5; if (Math.random() < dt * 14) puff(b.x + rand(-40, 40), b.y, 18); if (k === 1) { b.ready = true; b.run = 0; b.readyAt = G.et; b.next = G.t + 900; say(cfg.taunts[0]); view.shake(0.5); sound.boom(260, 0.14); } return; }
-  if (b.dash) dashBoss(b, dt); else { const k = G.et - b.readyAt, hover = cfg.move === 'hover', x = 300 + Math.sin(k / (hover ? 2100 : 1300)) * (hover ? 130 : 185), e = Math.min(1, dt * 4); b.x += (x - b.x) * e; b.y += (215 + (hover ? Math.sin(k / 800) * 18 : 0) - b.y) * e; }
+  if (!b.ready) { const k = clamp((G.t - b.born) / 2600, 0, 1); b.y = lerp(-640, 190, easeOut(k)); b.run += dt * 1.5; if (Math.random() < dt * 14) puff(b.x + rand(-40, 40), b.y, 18); if (k === 1) { b.ready = true; b.run = 0; b.readyAt = G.et; b.next = G.t + 900; say(cfg.taunts[0]); view.shake(0.5); sound.boom(260, 0.14); } return; }
+  if (b.dash) dashBoss(b, dt); else { const k = G.et - b.readyAt, hover = cfg.move === 'hover', x = 300 + Math.sin(k / (hover ? 2100 : 1300)) * (hover ? 130 : 185), e = Math.min(1, dt * 4); b.x += (x - b.x) * e; b.y += (190 + (hover ? Math.sin(k / 800) * 18 : 0) - b.y) * e; }
   b.tilt = lerp(b.tilt || 0, clamp((b.x - ox) / Math.max(dt, 0.001) * 0.0003, -0.09, 0.09), 0.1);
   b.wind = clamp(b.wind + (b.windTo ? 5 : -4) * dt, 0, 1); if (b.windTo && G.t > b.windTo) b.windTo = 0;
   const n = cfg.phases.length, ph = Math.min(n - 1, Math.floor((1 - b.hp / b.maxHp) * n));
   if (ph > b.phase) { Object.assign(b, { phase: ph, step: 0, stream: null, next: G.t + 1500, hurtT: 700 }); G.shots = []; G.marks = []; say(cfg.taunts[ph]); view.shake(0.6); ring(b.x, b.y, 120, 260, '#ff4fd8', 700); sound.jingle([392, 330, 262]); }
   const st = b.stream; if (st && G.t >= st.next) { st.fn(st.i++); st.next += st.every; if (st.i >= st.count) b.stream = null; }
   if (G.t > b.next && !b.stream && !b.dash && !G.me.gone) { const list = cfg.phases[b.phase], [name, arg] = list[b.step++ % list.length].split(':'); b.windTo = G.t + 420; b.next = Infinity; after(420, () => { if (G.boss === b) b.next = G.t + bossAttack(b, name, arg, sp) + (1000 - 200 * b.phase) / G.diff.fire; }); }
-  const m = G.me; if (!m.gone && Math.abs(b.x - m.x) < 66 && Math.abs(b.y - m.y) < 40) hitMe();
+  const m = G.me; if (!m.gone && Math.hypot(b.x - m.x, b.y - m.y) < HIT.boss + HIT.vega - 8) hitMe();
 }
 function dashBoss(b, dt) { // shakes, then runs right down the road at Vega and back
   const d = b.dash, k = G.t - d.at; b.run += dt * 2.6;
@@ -153,15 +155,15 @@ function dashBoss(b, dt) { // shakes, then runs right down the road at Vega and 
   if (k < 620) { const e = (k / 620) ** 2; b.x = lerp(d.x, d.tx, e); b.y = lerp(d.y, d.ty, e); if (!d.hit && k > 560) { d.hit = 1; view.shake(0.8); ring(d.tx, d.ty, 6, 200, '#ffd23b'); sound.boom(260, 0.16); } } else if (k > 860) { const e = clamp((k - 860) / 700, 0, 1); b.x = lerp(d.tx, d.x, e); b.y = lerp(d.ty, d.y, e); if (e === 1) { b.dash = null; b.run = 0; } }
 }
 function bossAttack(b, name, arg, sp) {
-  const kind = arg ? 'pilum' : b.main ? 'orb' : 'pilum', y = b.y + 34, ticks = (count, every, fn) => { b.stream = { count, every, i: 0, next: G.t, fn }; return count * every; }; sound.beep(180, 120, 0.04, 90);
+  const kind = arg ? 'pilum' : b.main ? 'orb' : 'pilum', y = b.y + 70, ticks = (count, every, fn) => { b.stream = { count, every, i: 0, next: G.t, fn }; return count * every; }; sound.beep(180, 120, 0.04, 90);
   switch (name) {
-    case 'fan': { const n = 5 + b.phase; for (let i = 0; i < n; i++) shoot(b.x, y, kind, 220 * sp, -0.8 + 1.6 * i / (n - 1), 80); return 400; }
-    case 'aimed': return ticks(3 + b.phase, 160, () => { if (!G.me.gone) shoot(b.x, b.y + 34, kind, 320 * sp, toMe(b.x, b.y + 34), 80); });
-    case 'ring': { const n = 14 + 4 * b.phase, off = Math.random(); for (let i = 0; i < n; i++) shoot(b.x, b.y, kind, 200 * sp, (i + off) / n * TAU, 80); ring(b.x, b.y, 80, 240, '#ff4fd8'); view.shake(0.3); return 600; }
+    case 'fan': { const n = 5 + b.phase; for (let i = 0; i < n; i++) shoot(b.x, y, kind, 220 * sp, -0.8 + 1.6 * i / (n - 1)); return 400; }
+    case 'aimed': return ticks(3 + b.phase, 160, () => { if (!G.me.gone) shoot(b.x, b.y + 70, kind, 320 * sp, toMe(b.x, b.y + 70)); });
+    case 'ring': { const n = 14 + 4 * b.phase, off = Math.random(); for (let i = 0; i < n; i++) shoot(b.x, b.y, kind, 200 * sp, (i + off) / n * TAU); ring(b.x, b.y, 80, 240, '#ff4fd8'); view.shake(0.3); return 600; }
     case 'wall': { const gap = Math.random() * 10 | 0; for (let i = 0; i < 12; i++) if (i !== gap && i !== gap + 1) shoot(25 + i * 50, b.y + 40, kind, 170 * sp, 0); return 900; }
     case 'rain': return ticks(11, 150, () => { const x = clamp(G.me.x + rand(-210, 210), 40, 560), ry = clamp(G.me.y + rand(-150, 110), 470, 860); G.marks.push({ x, y: ry, r: 38, born: G.t, life: 950 }); G.shots.push({ kind, x, y: ry, z: 1000, vx: 0, vy: 0, vz: -1000 / 0.95, fall: true }); });
     case 'charge': b.dash = { at: G.t + 480, x: b.x, y: b.y, tx: clamp(G.me.x, 90, 510), ty: Math.min(G.me.y, 850) }; say(b.main ? 'FOR ROME!' : 'RAAAH!', 700); return 2100;
-    case 'summon': { const role = arg || 'G', n = Math.min(role === 'H' ? 2 : 3 + b.phase, 8 - G.foes.length); for (let i = 0; i < n; i++) { const x = 300 + (i - (n - 1) / 2) * 110; foe(i % 2 ? 790 : -190, 330, role, { mode: 'hold', homeX: x, homeY: 370, fromX: i % 2 ? 790 : -190, fromY: 330, born: G.et + i * 90, ms: 1200 }); } G.nextCharge = G.t + 2000; return 1000; }
+    case 'summon': { const role = arg || 'G', n = Math.min(role === 'H' ? 2 : 3 + b.phase, 8 - G.foes.length); for (let i = 0; i < n; i++) { const x = 300 + (i - (n - 1) / 2) * 110; foe(i % 2 ? 790 : -190, 330, role, { mode: 'hold', homeX: x, homeY: 385, fromX: i % 2 ? 790 : -190, fromY: 330, born: G.et + i * 90, ms: 1200 }); } G.nextCharge = G.t + 2000; return 1000; }
   }
   return 0;
 }
@@ -169,7 +171,7 @@ const say = (text, ms = 2600) => { G.say = { text, until: G.clock + ms }; };
 
 function bossDown() {
   const b = G.boss; G.boss = null; G.dying = b; b.hurtT = 9999; b.dash = null; G.shots = []; G.marks = []; G.say = null; bossHud();
-  G.fallen.push({ x: b.x, y: b.y, z: 0, vx: 0, vy: 0, vz: 0, rot: 0, spin: 0, a: 1, age: 0, slow: true, sh: view.bossPic(b), big: 1.4 });
+  G.fallen.push({ x: b.x, y: b.y, z: 0, vx: 0, vy: 0, vz: 0, rot: 0, spin: 0, a: 1, age: 0, slow: true, sh: view.bossPic(b) });
   for (const e of [...G.foes]) killFoe(e, false);
   score((b.main ? 5000 : 2500) * (eraNo() + 1)); if (b.main) G.packRows = Math.min(BACKPACK.maxRows, G.packRows + 1);
   view.shake(1.2); sound.sample('blast', 1, 0.6, 0); sound.play(null);
@@ -193,8 +195,8 @@ function hitMe() { // true if something really touched Vega (even if it was bloc
   const m = G.me; if (m.gone || G.t < G.invulnUntil || G.t < G.guardUntil || G.over) return false;
   if (G.shield > 0) { G.shield--; G.invulnUntil = G.t + 600; float('BLOCKED', m.x, m.y, '#4ff0ff'); ring(m.x, m.y, 60, 130, '#4ff0ff'); sound.sample('block', 0.7); hud(); return true; }
   if (Math.random() < G.P.armor) { G.invulnUntil = G.t + 600; float('CLANG!', m.x, m.y, '#d8e0f0'); sound.sample('block', 0.6, 1.3); return true; }
-  G.hp--; G.lost++; sparks(m.x, m.y, 60, 18, '#ff4f6a'); view.shake(0.7); view.hurt(); sound.sample('hurt', 0.9, 0.85); sound.boom(300, 0.12); hud();
-  if (G.hp <= 0) { G.over = true; m.gone = true; G.fallen.push({ x: m.x, y: m.y, z: 0, vx: 0, vy: -120, vz: 320, rot: 0, spin: 6, a: 1, age: 0, slow: true, sh: view.hero(m) }); sparks(m.x, m.y, 60, 40, '#4ff0ff'); sound.play(null); setTimeout(() => endRun(false), 1500); return true; }
+  G.hp--; G.lost++; sparks(m.x, m.y, 20, 18, '#ff4f6a'); view.shake(0.7); view.hurt(); sound.sample('hurt', 0.9, 0.85); sound.boom(300, 0.12); hud();
+  if (G.hp <= 0) { G.over = true; m.gone = true; G.fallen.push({ x: m.x, y: m.y, z: 0, vx: 0, vy: -60, vz: 320, rot: 0, spin: 6, a: 1, age: 0, slow: true, sh: view.hero(m) }); sparks(m.x, m.y, 60, 40, '#4ff0ff'); sound.play(null); setTimeout(() => endRun(false), 1500); return true; }
   G.invulnUntil = G.t + G.P.invuln; return true;
 }
 
@@ -213,7 +215,7 @@ function useItem() {
 G.et = 0; G.et2 = born => G.et - born; // et: the enemies' clock, which stops while they're frozen
 function step(dt) {
   G.clock += dt * 1000; G.streak += ((G.streakTo || 0) - G.streak) * Math.min(1, dt * 6);
-  const speed = ROAD_SPEED * (1 + G.streak * 9); G.scroll += speed * dt; for (const p of G.props) p.y += speed * dt; G.props = G.props.filter(p => p.y < 1200); growSide(-2300);
+  const speed = ROAD_SPEED * (1 + G.streak * 9); G.scroll += speed * dt; for (const p of G.props) p.y += speed * dt; G.props = G.props.filter(p => p.y < 1400); growSide(-2300);
   for (const m of G.motes) { m.y -= dt * (0.02 + m.z * 0.04); m.x += dt * Math.sin(G.clock / 900 + m.k) * 0.02; if (m.y < -0.02) { m.y = 1.02; m.x = Math.random(); } }
   const age = list => { for (const f of [...list]) { f.age += dt * 1000; if (f.age > (f.life ?? 900)) drop1(list, f); } };
   for (const f of G.fx) { f.x += f.vx * dt; f.y += f.vy * dt; f.z = Math.max(0, f.z + f.vz * dt); if (f.kind === 'spark') f.vz -= 620 * dt; } age(G.fx); age(G.floats);
@@ -238,11 +240,11 @@ function step(dt) {
 
   for (const b of [...G.bolts]) {
     b.x += b.vx * dt; b.y += b.vy * dt; if (b.y < -60 || b.x < -120 || b.x > 720) { drop1(G.bolts, b); continue; }
-    for (const e of G.boss?.ready ? [...G.foes, G.boss] : [...G.foes]) { const boss = e === G.boss, big = e.role === 'H'; if (b.hit.has(e) || Math.abs(b.x - e.x) > (boss ? 74 : big ? 33 : 27) || Math.abs(b.y - e.y) > (boss ? 34 : 24)) continue; b.hit.add(e); hurtFoe(e, b.dmg, b); if (b.pierce > 0) { b.pierce--; if (!b.arrow) b.dmg *= PIERCE_KEEP; } else { drop1(G.bolts, b); break; } }
+    for (const e of G.boss?.ready ? [...G.foes, G.boss] : [...G.foes]) { const boss = e === G.boss; if (b.hit.has(e) || Math.hypot(b.x - e.x, b.y - e.y) > (boss ? HIT.boss : HIT[e.role]) + 5) continue; b.hit.add(e); hurtFoe(e, b.dmg, b); if (b.pierce > 0) { b.pierce--; if (!b.arrow) b.dmg *= PIERCE_KEEP; } else { drop1(G.bolts, b); break; } }
   }
   if (!G.frozen) for (const s of [...G.shots]) {
-    s.x += s.vx * dt; s.y += s.vy * dt; if (s.fall) { s.z += s.vz * dt; if (s.z <= 30) { drop1(G.shots, s); for (let i = 0; i < 4; i++) puff(s.x, s.y, 11); ring(s.x, s.y, 4, 60, '#ff7a9a', 260); sound.beep(150, 60, 0.04, 60); if (!m.gone && Math.hypot(s.x - m.x, (s.y - m.y) * 1.3) < 36) hitMe(); } continue; }
-    if (s.y > 1010 || s.y < -200 || s.x < -90 || s.x > 690) drop1(G.shots, s); else if (!m.gone && Math.abs(s.x - m.x) < 19 && Math.abs(s.y - m.y) < 18 && hitMe()) drop1(G.shots, s);
+    s.x += s.vx * dt; s.y += s.vy * dt; if (s.fall) { s.z += s.vz * dt; if (s.z <= 30) { drop1(G.shots, s); for (let i = 0; i < 4; i++) puff(s.x, s.y, 11); ring(s.x, s.y, 4, 60, '#ff7a9a', 260); sound.beep(150, 60, 0.04, 60); if (!m.gone && Math.hypot(s.x - m.x, s.y - m.y) < 38 + HIT.vega * 0.5) hitMe(); } continue; }
+    if (s.y > 1010 || s.y < -200 || s.x < -90 || s.x > 690) drop1(G.shots, s); else if (!m.gone && Math.hypot(s.x - m.x, s.y - m.y) < HIT.vega + SHOT_R && hitMe()) drop1(G.shots, s);
   }
   G.marks = G.marks.filter(k => G.t < k.born + k.life);
   for (const p of [...G.picks]) {

@@ -48,6 +48,7 @@
   @media (min-width: 760px) { .shop { grid-template: "head head" "cards bag" "cards acts" / 1.25fr 1fr; } }
   @media (max-height: 520px) { #menu { flex-direction: row; align-items: center; gap: 20px; } #menu h1 { margin: 0; font-size: min(24vh, 11vw); flex: 1; } #boss { top: var(--t); width: min(44vw, 380px); } }
   #endStats { list-style: none; margin: 0; padding: 0; display: flex; gap: 26px; text-align: center; color: var(--soft); } #endStats b { display: block; font: 400 1.6rem Bungee; color: var(--cream); }
+  @media (min-aspect-ratio: 1/1) { #hud > div:nth-child(2) { margin: 0 auto 0 12px; justify-items: start !important; } #boss { top: calc(var(--t) + 74px); left: var(--l); translate: none; width: min(25vw, 300px); text-align: left; } } /* beside the road, not over it */
   @media (prefers-reduced-motion: reduce) { #item.ready { animation: none; } }
 </style>
 </head>
@@ -76,6 +77,6 @@
 <section class="screen" id="pause" hidden><h2>Paused</h2><div class="col"><button class="go" id="resume">Keep going</button><div class="tog"><label><input type="checkbox" data-set="music">Music</label><label><input type="checkbox" data-set="sound">Sound</label></div><button id="quit">Leave this run</button></div></section>
 <section class="screen" id="end" hidden><h2 id="endTitle"></h2><ul id="endStats"></ul><div class="col"><button class="go" id="again">Try again</button><button id="toMenu">Menu</button></div></section>
 <script src="../js/data.js"></script>
-<script src="js/pen.js"></script><script src="js/balance.js"></script><script src="js/people.js"></script><script src="js/bosses.js"></script><script src="js/rome.js"></script><script src="js/icons.js"></script><script src="js/view.js"></script><script src="js/sound.js"></script><script src="js/game.js"></script><script src="js/ui.js"></script>
+<script src="js/pen.js"></script><script src="js/balance.js"></script><script src="js/people.js"></script><script src="js/bosses.js"></script><script src="js/rome.js"></script><script src="js/icons.js"></script><script src="js/top.js"></script><script src="js/view.js"></script><script src="js/sound.js"></script><script src="js/game.js"></script><script src="js/ui.js"></script>
 </body>
 </html>

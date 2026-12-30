@@ -1,121 +1,54 @@
-// Rome's two bosses, about 200 units tall. o: t seconds, wind 0..1 (weapon raised), hurt 0..1, p the step while charging.
+// Rome's bosses from above, facing down the screen, shoulders about 150 units across. o: t seconds, wind 0..1 (weapon
+// drawn back), hurt 0 or 1, p the step while running.
 
 function champion(g, o = {}) {
-  const t = o.t ?? 0, w = o.wind ?? 0, h = o.hurt ?? 0, br = Math.sin(t * 2.4) * 1.6, p = o.p ?? 0, sk = '#a9663c';
-  // cloak: a lion's hide
-  part(g, `M-46,-150 Q0,-164 46,-150 Q62,-84 ${54 + br * 2},-34 L36,-46 L22,-26 L4,-42 L-14,-26 L-32,-44 L${-54 + br * 2},-32 Q-62,-84 -46,-150 Z`, '#b5762c', { shade: 0.5 });
-  for (const x of [-46, -34, 34, 46]) line(g, `M${x * 0.8},-120 L${x + br},-50`, '#5a3008', 2.4, 0.5);
-  // legs, planted wide
-  for (const s of [-1, 1]) {
-    const lift = Math.max(0, Math.sin(p * TAU + (s > 0 ? Math.PI : 0))) * 14, fx = s * 25;
-    limb(g, [[s * 15, -74, 27], [fx, -42 - lift * 0.6, 23], [fx, -12 - lift, 16]], sk);
-    part(g, `M${fx - 14},${-42 - lift} Q${fx},${-58 - lift} ${fx + 14},${-42 - lift} L${fx + 11},${-9 - lift} Q${fx},${-4 - lift} ${fx - 11},${-9 - lift} Z`, GOLD, { metal: true });
-    part(g, oval(fx, -40 - lift, 6.5, 7), '#b8283a', { line: 1.8 });
-    line(g, `M${fx - 7},${-26 - lift} Q${fx},${-20 - lift} ${fx + 7},${-26 - lift}`, '#7a4a10', 2);
-    part(g, `M${fx - 13},${-8 - lift} Q${fx},${-15 - lift} ${fx + 13},${-8 - lift} Q${fx + 16},${3 - lift} ${fx},${4 - lift} Q${fx - 16},${3 - lift} ${fx - 13},${-8 - lift} Z`, LEATHER);
-  }
-  g.save(); g.translate(0, br * 0.8 + h * 3); g.rotate(h * 0.05);
-  part(g, 'M-26,-88 L26,-88 L34,-50 Q18,-40 0,-46 Q-18,-40 -34,-50 Z', '#d9cdb4');
-  line(g, 'M-14,-82 L-19,-48 M0,-80 L0,-48 M14,-82 L19,-48', '#5a4838', 2, 0.5);
-  part(g, 'M-10,-84 L10,-84 L12,-44 L0,-36 L-12,-44 Z', '#b8283a'); for (const y of [-72, -60]) spot(g, 0, y, 3, 3, '#ffd870');
-  // left arm with a net
-  const na = Math.sin(t * 2) * 3;
-  limb(g, [[38, -138, 28], [58, -112, 23], [54, -84 + na, 18]], sk);
-  part(g, `M44,${-104 + na} Q62,${-110 + na} 66,${-100 + na} L63,${-82 + na} Q54,${-76 + na} 44,${-84 + na} Z`, '#8a5a30'); for (const y of [-101, -95, -89]) line(g, `M46,${y + na} L64,${y + na}`, '#3a2010', 2);
-  part(g, oval(54, -76 + na, 10, 9.4), sk);
-  const net = `M54,${-76 + na} Q78,${-60 + na} 70,-22 Q58,-8 44,-20 Q38,-54 54,${-76 + na} Z`;
-  g.save(); g.clip(new Path2D(net)); g.fillStyle = 'rgba(40,20,30,.35)'; g.fillRect(30, -90, 60, 90);
-  for (let i = -8; i < 12; i++) { line(g, `M${30 + i * 7},-90 L${60 + i * 7},0`, '#e8d8b0', 1.7); line(g, `M${60 + i * 7},-90 L${30 + i * 7},0`, '#c0a878', 1.7); } g.restore();
-  line(g, net, INK, 2.4); for (const [x, y] of [[70, -22], [57, -11], [44, -20]]) part(g, oval(x, y, 4.4, 4.4), STEEL, { metal: true, line: 1.8 });
-  // chest
-  part(g, 'M-42,-150 Q0,-164 42,-150 Q44,-118 27,-86 Q0,-76 -27,-86 Q-44,-118 -42,-150 Z', sk, { shade: 0.45 });
-  line(g, 'M-31,-128 Q-16,-114 -2,-127 M2,-127 Q16,-114 31,-128 M0,-146 L0,-88 M-17,-112 Q-9,-108 -3,-110 M17,-112 Q9,-108 3,-110 M-15,-102 Q-8,-98 -3,-100 M15,-102 Q8,-98 3,-100 M-12,-93 L-3,-91 M12,-93 L3,-91', '#582814', 2.6, 0.75);
-  line(g, 'M-30,-139 Q-18,-146 -6,-138 M8,-138 Q18,-146 30,-139', '#ffd8a8', 3, 0.45);
-  line(g, 'M16,-140 L28,-124 M20,-142 L31,-128', '#e8a888', 2.2); // old scars
-  line(g, 'M-34,-150 L22,-90', INK, 12); line(g, 'M-34,-150 L22,-90', '#7a4422', 8.4); for (const k of [0.15, 0.35, 0.55, 0.75]) part(g, oval(lerp(-34, 22, k), lerp(-150, -90, k), 3, 3), GOLD, { metal: true, line: 1.4 });
-  part(g, 'M-30,-92 Q0,-82 30,-92 L30,-78 Q0,-68 -30,-78 Z', '#6a3a20'); part(g, oval(0, -80, 13, 11), GOLD, { metal: true });
-  line(g, 'M-6,-84 L-2,-82 M6,-84 L2,-82 M-5,-76 Q0,-73 5,-76', '#5a2c08', 2.4); // a lion's face on the buckle
-  part(g, 'M30,-158 Q60,-164 62,-132 Q46,-138 30,-138 Z', '#b5762c'); for (const x of [38, 46, 54]) line(g, `M${x},-156 L${x + 4},-140`, '#5a3008', 2, 0.6);
+  const t = o.t ?? 0, w = o.wind ?? 0, br = Math.sin(t * 2.4), p = o.p ?? 0, sk = DARKSKIN, fur = '#a06a2a';
+  // a lion skin down the back
+  slab(g, `M-46,-16 L-58,-58 L-44,-68 L-40,-88 L-22,-80 L-8,-96 L8,-82 L26,-92 L38,-72 L56,-66 L48,-16 Z`, fur, { d: 8, on: g => { const R = seeded(4); for (let i = 0; i < 130; i++) { const x = R() * 120 - 60, y = -14 - R() * 80; line(g, `M${x},${y} L${x + x * 0.05},${y - 9}`, R() < 0.5 ? '#d8a050' : '#5a3410', 1.5, 0.75); } } });
+  for (const k of [-1, 1]) slab(g, `M${k * 50},-46 L${k * 74},-62 L${k * 80},-54 L${k * 56},-32 Z`, fur, { d: 3 }), [0, 5, 10].forEach(i => slab(g, `M${k * (72 + i * 0.6)},${-64 + i} L${k * (80 + i * 0.5)},${-68 + i} L${k * (75 + i * 0.6)},${-60 + i} Z`, '#efe6d0', { d: 0.6, line: 1 }));
+  feet(g, p, 27, p ? 26 : 0, 1, (x, y) => { slab(g, `M${x - 16},${y - 22} L${x + 16},${y - 22} L${x + 15},${y + 22} L${x},${y + 34} L${x - 15},${y + 22} Z`, GOLD, { metal: true, d: 4 }); slab(g, `M${x - 11},${y + 26} L${x + 11},${y + 26} L${x + 9},${y + 44} L${x - 9},${y + 44} Z`, LEATHER); });
+  slab(g, 'M-42,-14 L42,-14 L46,28 L30,42 L12,34 L0,46 L-12,34 L-30,42 L-46,28 Z', '#b9ab8c', { d: 8 }); slab(g, 'M-11,20 L11,20 L13,46 L0,56 L-13,46 Z', '#94283a', { d: 3 });
+  // net arm
+  const n = br * 3; g.save(); const net = `M44,${46 + n} L70,${40 + n} L88,${62 + n} L82,${88 + n} L62,${98 + n} L42,${84 + n} Z`; g.save(); g.clip(new Path2D(net)); g.fillStyle = 'rgba(22,10,28,.45)'; g.fillRect(30, 30, 80, 80); for (let i = -9; i < 12; i++) { line(g, `M${30 + i * 8},30 L${80 + i * 8},110`, '#d8c69a', 1.8); line(g, `M${80 + i * 8},30 L${30 + i * 8},110`, '#a08a60', 1.8); } g.restore(); line(g, net, '#2a160c', 2.6); for (const [x, y] of [[88, 62], [82, 88], [62, 98], [42, 84]]) slab(g, ngon(x, y + n, 5, 6), STEEL, { metal: true }); g.restore();
+  arm(g, [[58, 0, 36], [72, 24, 28], [58, 46 + n, 20]], sk, { cols: [sk, '#7a4a2a'] }); for (const k of [0.25, 0.5, 0.75]) line(g, `M${lerp(60, 50, k)},${lerp(22, 38, k)} L${lerp(84, 70, k)},${lerp(30, 50, k)}`, '#2a160c', 2.4); hand(g, 57, 50 + n, sk);
   // trident arm
-  g.save(); g.translate(-52, -98 - w * 30); g.rotate(-0.12 - w * 0.5 + br * 0.01);
-  line(g, 'M0,92 L0,-70', INK, 9.6); line(g, 'M0,92 L0,-70', '#7a4826', 6.4); line(g, 'M-1.6,90 L-1.6,-68', '#d09a60', 1.6);
-  for (const y of [12, 18, 24]) line(g, `M-4,${y} L4,${y + 2}`, '#b8283a', 3);
-  part(g, 'M-3.6,-66 L-3.6,-80 Q-19,-78 -19,-96 L-23,-96 L-18,-120 L-12,-96 L-13,-90 L-3.6,-89 L-3.6,-106 L-7,-106 L0,-134 L7,-106 L3.6,-106 L3.6,-89 L13,-90 L12,-96 L18,-120 L23,-96 L19,-96 Q19,-78 3.6,-80 L3.6,-66 Z', '#d6deea', { metal: true });
-  if (w > 0.05) for (const [x, y] of [[-18, -118], [0, -132], [18, -118]]) glow(g, x, y, 15, '#ffb040', w);
-  part(g, box(-6, -74, 12, 10), GOLD, { metal: true, line: 1.8 });
+  g.save(); g.translate(-60, 0); g.rotate(-w * 0.35); g.translate(60, -w * 26);
+  shaft(g, -66, -58, 78, 7); for (const y of [-10, -3, 4]) slab(g, box(-70.500, y, 9, 4), '#94283a', { d: 0.8 });
+  slab(g, 'M-69,76 L-63,76 L-63,88 L-46,94 L-44,118 L-49,130 L-54,118 L-54,101 L-63,99 L-63,122 L-66,138 L-69,122 L-69,99 L-78,101 L-78,118 L-83,130 L-88,118 L-86,94 L-69,88 Z', w > 0.4 ? '#f0a860' : '#b9c4d4', { metal: true, d: 2 }); slab(g, box(-72, 68, 12, 11), GOLD, { metal: true }); if (w) glow(g, -66, 116, 44, '#ff8a2a', w);
+  arm(g, [[-56, 0, 36], [-74, 22, 28], [-66, 44, 20]], sk); slab(g, 'M-82,22 L-60,22 L-60,36 L-80,38 Z', GOLD, { metal: true }); hand(g, -65, 46, sk);
   g.restore();
-  const hy = -98 - w * 30;
-  limb(g, [[-38, -138, 28], [-58, -118 - w * 8, 23], [-52, hy, 18]], sk);
-  part(g, oval(-52, hy, 11, 10), sk); for (const k of [-4, 0, 4]) line(g, `M-60,${hy + k} L-55,${hy + k}`, '#582814', 1.6);
-  part(g, 'M-30,-160 Q-66,-166 -68,-128 Q-50,-134 -30,-136 Z', GOLD, { metal: true }); line(g, 'M-34,-150 Q-54,-153 -62,-134 M-34,-143 Q-48,-145 -56,-134', '#7a4a10', 2.2);
-  for (const [x, y] of [[-46, -160], [-57, -154], [-64, -144]]) part(g, `M${x - 4},${y + 2} L${x - 7},${y - 11} L${x + 4},${y - 1} Z`, '#d6deea', { metal: true, line: 1.8 });
-  // head: a horned golden helmet, face hidden but for the eyes
-  g.save(); g.translate(0, h * 4);
-  part(g, 'M-6,-196 Q-20,-232 6,-244 Q36,-236 40,-196 Q24,-214 6,-196 Z', '#d02c3c', { shade: 0.5 });
-  for (const [a, c] of [[2, 6], [8, 16], [15, 26], [24, 34]]) line(g, `M${a},-200 Q${a - 2},-224 ${c},-${c > 25 ? 214 : 236}`, '#ff9a9a', 1.4, 0.6);
-  for (const s of [-1, 1]) part(g, `M${s * 17},-190 Q${s * 40},-192 ${s * 42},-216 Q${s * 30},-206 ${s * 15},-202 Z`, '#f0e4c8');
-  part(g, 'M-22,-184 Q-22,-206 0,-207 Q22,-206 22,-184 Q22,-160 10,-150 L0,-146 L-10,-150 Q-22,-160 -22,-184 Z', GOLD, { metal: true });
-  part(g, 'M-17,-184 Q-9,-188 -3,-182 L-3,-154 L-7,-157 L-8,-172 Q-17,-172 -17,-184 Z M17,-184 Q9,-188 3,-182 L3,-154 L7,-157 L8,-172 Q17,-172 17,-184 Z', '#160a14', { flat: true, line: 1.6 });
-  for (const s of [-1, 1]) { glow(g, s * 10, -179, 10 + w * 8, h ? '#ffffff' : '#ff7a2a', 0.9); spot(g, s * 10, -179, 3.4, 2, '#ffe890'); }
-  part(g, 'M-32,-188 Q0,-206 32,-188 Q30,-181 22,-184 Q0,-196 -22,-184 Q-30,-181 -32,-188 Z', BRONZE, { metal: true });
-  g.restore();
-  g.restore();
+  // the back: hard planes of muscle
+  slab(g, 'M-56,-20 L-34,-36 L34,-36 L56,-20 L50,16 L26,30 L-26,30 L-50,16 Z', sk, { d: 8, on: g => { for (const k of [-1, 1]) { for (const [d, c] of [[`M${k * 4},-34 L${k * 38},-32 L${k * 32},-6 L${k * 10},4 Z`, 0.16], [`M${k * 34},-30 L${k * 56},-18 L${k * 48},4 L${k * 34},-6 Z`, 0.3], [`M${k * 5},6 L${k * 30},-2 L${k * 24},28 L${k * 4},28 Z`, -0.12]]) { g.fillStyle = tone(sk, c); g.fill(new Path2D(d)); } } } }); line(g, 'M0,-36 L0,30 M-32,-4 L-10,6 M32,-4 L10,6', '#381a0e', 2.6, 0.75); line(g, 'M24,-24 L38,-8 M29,-27 L43,-12', '#d89a84', 2);
+  line(g, 'M-46,-30 L34,28', '#2a160c', 13); line(g, 'M-46,-30 L34,28', LEATHER, 9.6); for (const k of [0.1, 0.3, 0.72, 0.9]) slab(g, ngon(lerp(-46, 34, k), lerp(-30, 28, k), 3.4, 6), GOLD, { d: 0.8 });
+  // shoulders: spiked plate on one side, the lion's head on the other
+  for (const [i, r] of [[0, 0], [1, 9], [2, 18]]) slab(g, `M-30,${-34 + i * 3} L${-68 + r},${-30 + i * 4} L${-82 + r},-8 L${-78 + r},${18 - i * 3} L-34,${22 - i * 5} Z`, i === 1 ? BRONZE : GOLD, { metal: true, d: 4, wear: 30 + i }); for (const [x, y] of [[-74, -20], [-77, 0], [-70, 14]]) slab(g, `M${x + 8},${y - 6} L${x - 13},${y} L${x + 8},${y + 6} Z`, '#c8d2de', { metal: true });
+  slab(g, 'M32,-32 L58,-38 L78,-22 L80,4 L66,22 L40,20 Z', fur, { d: 6, on: g => { const R = seeded(8); for (let i = 0; i < 60; i++) { const a = R() * TAU, r = 14 + R() * 14; line(g, `M${58 + Math.cos(a) * r},${-8 + Math.sin(a) * r} l${Math.cos(a) * 8},${Math.sin(a) * 8}`, R() < 0.5 ? '#d8a050' : '#5a3410', 1.7, 0.8); } } }); slab(g, 'M46,-20 L70,-20 L72,0 L64,16 L52,16 L44,0 Z', '#c08a40', { d: 3 }); for (const k of [-1, 1]) line(g, `M${58 + k * 4},-6 L${58 + k * 10},-9`, '#241006', 3); slab(g, 'M54,6 L62,6 L58,12 Z', '#241006', { d: 0.4 });
+  // horned helmet
+  for (const k of [-1, 1]) slab(g, `M${k * 20},-8 L${k * 38},-6 L${k * 48},10 L${k * 45},30 L${k * 38},16 L${k * 22},10 Z`, '#e0d4b6', { d: 3 }), line(g, `M${k * 29},-5 L${k * 28},10 M${k * 37},-3 L${k * 35},13`, '#8a7450', 1.6);
+  slab(g, 'M-14,14 L14,14 L12,34 L5,40 L-5,40 L-12,34 Z', GOLD, { metal: true }); slab(g, 'M-3,20 L3,20 L2,39 L-2,39 Z', '#1a0c10', { d: 0.2 }); slab(g, ngon(0, 0, 29, 14, 0.1), BRONZE, { metal: true, d: 5, wear: 33 }); line(g, ngon(0, 0, 25, 14, 0.1), GOLD, 2.4); slab(g, ngon(0, 0, 20, 10, 0.3), GOLD, { metal: true, d: 5, wear: 34 }); for (const k of [-1, 1]) { glow(g, k * 8, 26, 12 + w * 8, o.hurt ? '#ffffff' : '#ff7a2a', 0.9); spot(g, k * 8, 26, 3, 1.8, '#ffe890'); }
+  crest(g, 0, -34, 0, 20, 9, '#a82434', 11);
 }
 
 function centurion(g, o = {}) {
-  const t = o.t ?? 0, w = o.wind ?? 0, h = o.hurt ?? 0, br = Math.sin(t * 1.9) * 1.8, p = o.p ?? 0, iron = '#5d6880', core = h ? '#ffffff' : '#ff4fd8';
-  const beat = 0.65 + 0.35 * Math.sin(t * 6) + w * 0.6;
-  part(g, `M-54,-168 Q0,-184 54,-168 Q72,-90 ${70 + br * 3},-14 L50,-22 L34,-8 L12,-20 L-10,-8 L-32,-22 L-50,-9 L${-70 + br * 3},-16 Q-72,-90 -54,-168 Z`, '#8e1e30', { shade: 0.55 });
-  for (const x of [-54, -40, 40, 54]) line(g, `M${x * 0.8},-140 L${x * 1.08 + br},-24`, '#3a0a18', 3, 0.5);
-  for (const s of [-1, 1]) {
-    const lift = Math.max(0, Math.sin(p * TAU + (s > 0 ? Math.PI : 0))) * 14, fx = s * 27;
-    limb(g, [[s * 17, -80, 30], [fx, -46 - lift * 0.6, 26], [fx, -14 - lift, 19]], iron, { metal: true });
-    part(g, `M${fx - 16},${-48 - lift} Q${fx},${-66 - lift} ${fx + 16},${-48 - lift} L${fx + 13},${-9 - lift} Q${fx},${-3 - lift} ${fx - 13},${-9 - lift} Z`, iron, { metal: true });
-    line(g, `M${fx - 8},${-46 - lift} L${fx - 6},${-14 - lift} M${fx + 8},${-46 - lift} L${fx + 6},${-14 - lift}`, GOLD, 2.4);
-    glow(g, fx, -50 - lift, 12, core, beat * 0.7); spot(g, fx, -50 - lift, 3.6, 3.6, '#ffe0f8');
-    part(g, `M${fx - 16},${-7 - lift} Q${fx},${-17 - lift} ${fx + 16},${-7 - lift} L${fx + 18},${4 - lift} L${fx - 18},${4 - lift} Z`, '#454e64', { metal: true });
-  }
-  g.save(); g.translate(0, br * 0.7 + h * 3);
-  part(g, 'M-30,-94 L30,-94 L39,-54 Q0,-40 -39,-54 Z', '#8e1e30'); strips(g, t * 0.3 % 1, -93, 28, 34, 6, '#454e64');
-  // shield arm: a tower shield with a cog
-  limb(g, [[46, -154, 30], [64, -128, 25], [58, -100, 20]], iron, { metal: true });
-  g.save(); g.translate(br * 0.8, 0);
-  part(g, 'M34,-140 Q64,-150 92,-136 Q96,-84 88,-28 Q62,-16 38,-30 Q32,-84 34,-140 Z', '#8e1e30', { shade: 0.5 });
-  line(g, 'M39,-134.6 Q64,-143 87,-131.4 Q90.6,-84 83.6,-32 Q62,-22 42.4,-34 Q37,-84 39,-134.6 Z', '#f0b848', 3.4);
-  for (let i = 0; i < 8; i++) { const a = i * TAU / 8 + t * 0.6; part(g, `M${63 + Math.cos(a - 0.2) * 15},${-84 + Math.sin(a - 0.2) * 15} L${63 + Math.cos(a - 0.13) * 23},${-84 + Math.sin(a - 0.13) * 23} L${63 + Math.cos(a + 0.13) * 23},${-84 + Math.sin(a + 0.13) * 23} L${63 + Math.cos(a + 0.2) * 15},${-84 + Math.sin(a + 0.2) * 15} Z`, GOLD, { metal: true, line: 1.8 }); }
-  part(g, oval(63, -84, 17, 17), GOLD, { metal: true }); part(g, oval(63, -84, 9, 9), '#454e64', { metal: true, line: 1.8 }); spot(g, 60, -88, 3, 2.4, '#fff', 0.8);
-  for (const [x, y] of [[44, -128], [82, -126], [46, -40], [80, -38]]) part(g, oval(x, y, 3, 3), GOLD, { metal: true, line: 1.4 });
-  g.restore();
-  // iron chest with the quartz core burning in it
-  part(g, 'M-47,-168 Q0,-184 47,-168 Q51,-130 32,-92 Q0,-80 -32,-92 Q-51,-130 -47,-168 Z', iron, { metal: true, rim: 0.7 });
-  line(g, 'M-38,-150 Q-22,-128 -17,-126 M38,-150 Q22,-128 17,-126 M-28,-112 Q0,-100 28,-112 M-25,-103 Q0,-91 25,-103', '#1a1628', 2.8);
-  line(g, 'M-38,-153 Q-22,-131 -17,-129 M-28,-115 Q0,-103 28,-115', '#cfe0ff', 1.4, 0.6);
-  for (const [x, y] of [[-34, -160], [34, -160], [-30, -122], [30, -122]]) part(g, oval(x, y, 3.2, 3.2), GOLD, { metal: true, line: 1.4 });
-  part(g, oval(0, -136, 21, 21), GOLD, { metal: true }); part(g, oval(0, -136, 15.5, 15.5), '#2a1230', { flat: true, line: 2 });
-  glow(g, 0, -136, 46, core, beat * 0.85);
-  part(g, 'M0,-150 L9,-140 L6,-125 L-6,-125 L-9,-140 Z', '#ff8ae8', { line: 1.6, ink: '#a01880' }); line(g, 'M0,-149 L0,-126 M-8,-140 L0,-136 L8,-140', '#fff', 1.4, 0.9);
-  part(g, 'M-33,-98 Q0,-86 33,-98 L33,-84 Q0,-72 -33,-84 Z', '#3a2430'); part(g, box(-11, -96, 22, 17), GOLD, { metal: true }); line(g, 'M-5,-91 L5,-91 M0,-91 L0,-84 M-5,-84 L5,-84', '#5a2c08', 2);
+  const t = o.t ?? 0, w = o.wind ?? 0, br = Math.sin(t * 1.9), p = o.p ?? 0, iron = '#4e586c', dark = '#363d4e', core = o.hurt ? '#ffffff' : '#ff4fd8', beat = 0.6 + 0.3 * Math.sin(t * 6) + w * 0.5;
+  cloak(g, t * 0.3 % 1, 56, -10, 104, '#7c1f30', '#c9963a');
+  feet(g, p, 28, p ? 26 : 0, 1, (x, y) => { slab(g, `M${x - 18},${y - 24} L${x + 18},${y - 24} L${x + 18},${y + 26} L${x + 9},${y + 44} L${x - 9},${y + 44} L${x - 18},${y + 26} Z`, iron, { metal: true, d: 5, wear: 40 }); line(g, `M${x - 9},${y - 10} L${x - 7},${y + 38} M${x + 9},${y - 10} L${x + 7},${y + 38}`, GOLD, 2.6); glow(g, x, y + 8, 12, core, beat * 0.6); });
+  slab(g, 'M-46,-16 L46,-16 L50,32 L-50,32 Z', '#7c1f30', { d: 6 }); for (let x = -40; x <= 40; x += 13.3) slab(g, `M${x - 5.500},16 L${x + 5.500},16 L${x + 5},42 L${x},48 L${x - 5},42 Z`, dark, { metal: true }), slab(g, ngon(x, 36, 2.4, 6), GOLD, { d: 0.5, line: 1 });
+  slab(g, 'M-58,-24 L-34,-40 L34,-40 L58,-24 L56,18 L32,36 L-32,36 L-56,18 Z', iron, { metal: true, d: 8, wear: 41 }); line(g, 'M-52,-8 L-24,-22 L24,-22 L52,-8 M-48,12 L-24,24 L24,24 L48,12', '#1c202c', 3); for (const x of [-44, -30, 30, 44]) slab(g, ngon(x, -20, 2.6, 6), GOLD, { d: 0.5, line: 1 });
+  // shield arm
+  arm(g, [[62, 0, 40], [82, 30, 30], [56, 76, 22]], iron, { metal: true });
+  g.save(); g.translate(0, br * 2); slab(g, 'M4,56 L24,68 L48,74 L74,70 L98,56 L102,72 L78,90 L50,96 L20,90 L0,74 Z', '#8a2434', { d: 7, wear: 42 }); line(g, 'M5,59 L24,71 L48,77 L74,73 L97.500,59', GOLD, 4); for (const x of [18, 82]) slab(g, ngon(x, 80 - Math.abs(x - 50) * 0.12, 3.6, 6), GOLD, { d: 0.8 });
+  const teeth = Array.from({ length: 36 }, (_, i) => { const a = i / 36 * TAU + t * 0.6, r = i % 4 < 2 ? 21 : 15; return `${(50 + Math.cos(a) * r).toFixed(1)},${(84 + Math.sin(a) * r * 0.62).toFixed(1)}`; }).join(' L'); slab(g, `M${teeth} Z`, GOLD, { metal: true, d: 3 }); slab(g, ngon(50, 84, 8, 8, 0, 0.7), dark, { metal: true }); g.restore();
   // sword arm
-  g.save(); g.translate(-60, -108 - w * 34); g.rotate(-0.2 - w * 0.55 + br * 0.012);
-  part(g, 'M-9,-14 L-11,-86 L0,-112 L11,-86 L9,-14 Z', '#c4cee0', { metal: true, line: 2.8 }); line(g, 'M0,-16 L0,-96', '#4a5270', 2.6);
-  line(g, 'M-3.6,-22 L-3.6,-84 M3.6,-22 L3.6,-84', core, 2, 0.4 + w * 0.6); if (w > 0.05) glow(g, 0, -70, 60, core, w * 0.8);
-  part(g, 'M-24,-18 Q0,-10 24,-18 L24,-8 Q0,0 -24,-8 Z', GOLD, { metal: true }); part(g, box(-4.6, -8, 9.2, 24), '#5a2a20'); part(g, oval(0, 20, 7, 6.4), GOLD, { metal: true });
-  g.restore();
-  const hy = -106 - w * 34;
-  limb(g, [[-46, -154, 30], [-68, -132 - w * 10, 25], [-60, hy, 20]], iron, { metal: true });
-  part(g, oval(-60, hy, 12, 11), '#454e64', { metal: true }); for (const k of [-5, 0, 5]) line(g, `M-70,${hy + k} L-63,${hy + k}`, '#1a1628', 2);
-  for (const s of [-1, 1]) for (const [k, r] of [[2, 0], [1, 2], [0, 4]]) part(g, `M${s * 26},${-178 + k * 9} Q${s * (66 + r)},${-186 + k * 9} ${s * (72 + r)},${-146 + k * 7} Q${s * 50},${-154 + k * 8} ${s * 28},${-156 + k * 8} Z`, k === 1 ? GOLD : iron, { metal: true });
-  // head: ear-to-ear crest, a closed iron mask
-  g.translate(0, h * 4);
-  brush(g, 'M-44,-206 Q-42,-254 0,-258 Q42,-254 44,-206 Q22,-222 0,-222 Q-22,-222 -44,-206 Z', '#d02c3c', [[-32, -214, -36, -234, -27, -245], [-20, -219, -23, -240, -16, -252], [-8, -222, -9, -242, -6, -256], [6, -222, 7, -242, 5, -256], [18, -219, 21, -240, 15, -252], [30, -214, 34, -234, 25, -245]]);
-  line(g, 'M-43,-208 Q-22,-225 0,-225 Q22,-225 43,-208', '#f0b848', 3.6);
-  part(g, 'M-25,-198 Q-26,-226 0,-227 Q26,-226 25,-198 L22,-176 Q12,-162 0,-160 Q-12,-162 -22,-176 Z', iron, { metal: true });
-  part(g, 'M-20,-200 L-4,-194 L-4,-187 Q-14,-187 -20,-193 Z M20,-200 L4,-194 L4,-187 Q14,-187 20,-193 Z', '#160a1c', { flat: true, line: 1.6 });
-  for (const s of [-1, 1]) { glow(g, s * 11, -193, 13 + w * 10, core, 1); part(g, `M${s * 17},-197.4 L${s * 6},-193 L${s * 7},-190 L${s * 15},-192 Z`, '#ffd8f6', { flat: true, line: 0 }); }
-  part(g, 'M-3,-202 L3,-202 L4.4,-178 L0,-174 L-4.4,-178 Z', iron, { metal: true, line: 1.8 });
-  for (const x of [-10, -5, 0, 5, 10]) line(g, `M${x},-172 L${x * 0.9},-167`, '#160a1c', 2.6);
-  part(g, 'M-29,-202 Q0,-218 29,-202 L27,-194 Q0,-210 -27,-194 Z', GOLD, { metal: true });
-  if (h) for (const [x, y] of [[-24, -140], [22, -118], [10, -170]]) glow(g, x, y, 14, '#ffe080', 0.9);
-  g.restore();
+  g.save(); g.translate(-64, 0); g.rotate(-w * 0.45); g.translate(64, -w * 22);
+  if (w) glow(g, -72, 110, 60, core, w * 0.8); slab(g, 'M-82,62 L-62,62 L-61,128 L-72,152 L-83,128 Z', '#a9b6c8', { metal: true, d: 4, wear: 43 }); line(g, 'M-72,66 L-72,136', '#3a4458', 3); line(g, 'M-78,68 L-78,126 M-66,68 L-66,126', core, 1.8, 0.4 + w * 0.6); slab(g, 'M-94,54 L-50,54 L-53,64 L-91,64 Z', GOLD, { metal: true, d: 3 }); slab(g, box(-76, 34, 8, 20), LEATHER);
+  arm(g, [[-62, 0, 40], [-82, 24, 30], [-73, 46, 22]], iron, { metal: true }); slab(g, 'M-83,40 L-63,38 L-60,50 L-68,56 L-80,55 Z', dark, { metal: true }); for (const x of [-78, -72, -66]) line(g, `M${x},47 L${x},55`, '#0e1018', 1.8); g.restore();
+  // stacked shoulder plates, riveted
+  for (const k of [-1, 1]) { for (const [i, c] of [[0, dark], [1, GOLD], [2, iron], [3, dark]]) slab(g, `M${k * 26},${-40 + i * 3} L${k * (72 - i * 10)},${-34 + i * 4} L${k * (88 - i * 11)},${-12 + i * 2} L${k * (88 - i * 11)},${12 - i * 2} L${k * (74 - i * 10)},${28 - i * 5} L${k * 28},${26 - i * 5} Z`, c, { metal: true, d: 5, wear: 44 + i }); for (const y of [-14, 0, 12]) slab(g, ngon(k * 71, y, 2.6, 6), GOLD, { d: 0.5, line: 1 }); }
+  // the quartz core in the breastplate
+  slab(g, 'M-20,28 L20,28 L26,42 L14,56 L-14,56 L-26,42 Z', GOLD, { metal: true, d: 3 }); slab(g, 'M-14,33 L14,33 L18,42 L10,51 L-10,51 L-18,42 Z', '#2a1230', { d: 1 }); glow(g, 0, 42, 44, core, beat); slab(g, 'M-7,36 L7,36 L11,42 L6,49 L-6,49 L-11,42 Z', '#f080dc', { metal: true, d: 1.4, ink: '#7a1468' });
+  slab(g, 'M-26,-12 L-20,-36 L20,-36 L26,-12 Z', iron, { metal: true, d: 4 }); slab(g, 'M-17,12 L17,12 L15,32 L6,40 L-6,40 L-15,32 Z', dark, { metal: true, d: 3 }); for (const x of [-7, 0, 7]) line(g, `M${x},31 L${x * 0.8},37`, '#0e0812', 2.4); for (const k of [-1, 1]) { glow(g, k * 9, 26, 14 + w * 10, core, 1); slab(g, `M${k * 4},25 L${k * 14},22 L${k * 14},26 L${k * 5},28 Z`, '#ffd8f6', { d: 0.2, line: 0.6 }); }
+  slab(g, 'M-26,-10 L-14,-25 L14,-25 L26,-10 L26,10 L14,22 L-14,22 L-26,10 Z', iron, { metal: true, d: 6, wear: 48 }); slab(g, 'M-29,10 L-15,20 L15,20 L29,10 L27,19 L15,28 L-15,28 L-27,19 Z', GOLD, { metal: true, d: 2.6 });
+  crest(g, -54, -4, 54, -4, 14, '#a82434', 17);
 }
 const BOSS_ART = { champion, centurion };

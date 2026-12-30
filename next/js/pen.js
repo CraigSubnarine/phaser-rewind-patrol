@@ -74,3 +74,27 @@ function limb(g, pts, col, o = {}) {
 }
 const seeded = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; }
+
+// ---- the pen for people, seen from above: flat planes with hard shadows and thin lit edges, like cut metal and cloth ----
+// o.d: how deep the shaded edge is; o.metal: polished streaks; o.wear: scratches; o.on(g): drawn inside the shape.
+function slab(g, d, col, o = {}) {
+  const { p, x0, x1, y0, y1 } = shapeOf(d), w = Math.min(x1 - x0, y1 - y0), k = o.d ?? clamp(w * 0.2, 1, 6);
+  g.lineJoin = 'round'; g.strokeStyle = o.ink ?? tone(col, -0.82); g.lineWidth = o.line ?? 1.9; g.stroke(p);
+  g.fillStyle = col; g.fill(p);
+  g.save(); g.clip(p);
+  if (o.metal) { const s = (x1 - x0) * 0.16, m = lerp(x0, x1, 0.3), h = y1 - y0; g.fillStyle = tone(col, 0.5); g.beginPath(); g.moveTo(m, y0); g.lineTo(m + s, y0); g.lineTo(m + s - h * 0.35, y1); g.lineTo(m - h * 0.35, y1); g.fill(); g.fillStyle = tone(col, -0.22); g.fillRect(lerp(x0, x1, 0.68), y0, x1 - x0, h); }
+  o.on?.(g);
+  g.strokeStyle = alpha('#160a24', 0.42); g.lineWidth = k * 2; g.translate(-k * 0.35, -k * 0.5); g.stroke(p); g.translate(k * 0.35, k * 0.5);
+  g.strokeStyle = tone(col, o.metal ? 0.75 : 0.42); g.lineWidth = 1.5; g.translate(0.8, 0.9); g.stroke(p); g.translate(-0.8, -0.9);
+  if (o.wear) { const R = seeded(o.wear * 131); for (let i = 0; i < 5; i++) { const x = lerp(x0, x1, R()), y = lerp(y0, y1, R()), a = R() * 0.8 - 0.4; g.strokeStyle = R() < 0.5 ? alpha('#160a24', 0.4) : alpha('#fff6e0', 0.45); g.lineWidth = 0.7; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 7, y + Math.sin(a) * 7); g.stroke(); } }
+  g.restore();
+}
+// An arm from above: straight tapered plates, not tubes. pts [[x, y, width], ...]
+function arm(g, pts, col, o = {}) {
+  for (const [x, y, w] of pts.slice(1, -1)) slab(g, ngon(x, y, w * 0.56, 7, 0.4), o.cols?.[0] ?? col, { metal: o.metal, d: 1.5 }); // elbows
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, ay, aw] = pts[i - 1], [bx, by, bw] = pts[i], l = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / l, ny = (bx - ax) / l;
+    slab(g, `M${ax + nx * aw / 2},${ay + ny * aw / 2} L${bx + nx * bw / 2},${by + ny * bw / 2} L${bx - nx * bw / 2},${by - ny * bw / 2} L${ax - nx * aw / 2},${ay - ny * aw / 2} Z`, o.cols?.[i - 1] ?? col, { metal: o.metal });
+  }
+}
+const ngon = (x, y, r, n, a0 = 0, sy = 1) => 'M' + Array.from({ length: n }, (_, i) => { const a = a0 + i / n * TAU; return `${(x + Math.cos(a) * r).toFixed(2)},${(y + Math.sin(a) * r * sy).toFixed(2)}`; }).join(' L') + ' Z';

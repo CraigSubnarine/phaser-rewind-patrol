@@ -56,6 +56,8 @@ A new version in plain HTML and canvas 2D, no Phaser and no three.js: `next/inde
 
 - Play is seen from **straight above, at one scale**, so what you see is what gets hit: `HIT` in `people.js` holds the circles (Vega's is the ring drawn on the cap; an enemy shot hurts at its ringed tip). The title screen keeps the road running up to the city.
 - `pen.js` the shading (`slab` for flat, hard-edged planes; keep tubes and soft shine off people), `people.js` and `bosses.js` the characters from above, `top.js` the scenery from above, which leans outwards as it gets taller, `rome.js` the road and the title screen's city, `view.js` all drawing, `game.js` the rules, `icons.js`, `sound.js` (with Rome's music), `ui.js`. Rules data still comes from `js/data.js`.
+- The road is 600 units wide on a phone held upright and up to 1,120 on wide screens (`half` in `view.js`, `setHalf` in `game.js`). The same soldiers come, more spread out, and Vega walks a little faster.
+- The backpack keeps things where you put them (`packed`, `placed`, `turnPiece` in `game.js`; dragging in `ui.js`).
 - `balance.js` retunes the gear and adds caps and a **power limit** that grows every level (`powerLimit`); past it, more damage gear does nothing, and the market says so. `node tools/balance.js` hunts for the strongest build at each level and fails if a boss could fall in under 5 s.
 - `node tools/playtest-next.js [rules|long|screens]`: bot runs, whole runs, and six screen sizes. Run the three parts side by side.
 - Not in it yet: the other 10 timelines, bonus chases, combos with other timelines' gear, seeds, daily patrol, saved runs, sign-in and leaderboards, the feedback flag.

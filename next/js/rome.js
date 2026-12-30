@@ -69,22 +69,22 @@ const ROME = {
     g.save(); g.globalCompositeOperation = 'source-atop'; g.fillStyle = f; g.fillRect(0, 0, w, h); g.restore();
   },
 
-  // The road from straight above, `tw` x `th` units, repeating top to bottom. The middle 600 units are the road.
-  road(g, tw, th) {
+  // The road from straight above, `tw` x `th` units, repeating top to bottom. The middle `half` x 2 units are the road.
+  road(g, tw, th, half = 300) {
     const c = tw / 2, R = seeded(44), wrap = fn => { for (const dy of [-th, 0, th]) { g.save(); g.translate(0, dy); fn(); g.restore(); } };
     g.fillStyle = this.ground; g.fillRect(0, 0, tw, th);
     for (let i = 0; i < 520; i++) { // fields: patches of dry and green grass
       const x = R() * tw, y = R() * th, r = 26 + R() * 74, col = ['#8f8a44', '#7a8442', '#b8964e', '#c8a860', '#6e7a40'][R() * 5 | 0];
       wrap(() => { const f = g.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, alpha(col, 0.55)); f.addColorStop(1, alpha(col, 0)); g.fillStyle = f; g.fillRect(x - r, y - r, r * 2, r * 2); });
     }
-    for (let i = 0; i < 2600; i++) { const x = R() * tw, y = R() * th; if (Math.abs(x - c) < 320) continue; g.strokeStyle = ['#59682e', '#d8c070', '#8a9a48', '#e8d890'][i % 4]; g.lineWidth = 1.6; g.globalAlpha = 0.7; g.beginPath(); g.moveTo(x - 3, y - 5); g.lineTo(x, y); g.lineTo(x + 3, y - 6); g.stroke(); }
+    for (let i = 0; i < 2600; i++) { const x = R() * tw, y = R() * th; if (Math.abs(x - c) < half + 20) continue; g.strokeStyle = ['#59682e', '#d8c070', '#8a9a48', '#e8d890'][i % 4]; g.lineWidth = 1.6; g.globalAlpha = 0.7; g.beginPath(); g.moveTo(x - 3, y - 5); g.lineTo(x, y); g.lineTo(x + 3, y - 6); g.stroke(); }
     g.globalAlpha = 1;
-    for (let i = 0; i < 420; i++) { const x = R() * tw, y = R() * th; if (Math.abs(x - c) < 330) continue; spot(g, x, y, 2.6, 2.6, ['#e0483c', '#fff', '#f0c040', '#c070c0'][i % 4]); spot(g, x, y, 1, 1, '#4a2020'); }
+    for (let i = 0; i < 420; i++) { const x = R() * tw, y = R() * th; if (Math.abs(x - c) < half + 30) continue; spot(g, x, y, 2.6, 2.6, ['#e0483c', '#fff', '#f0c040', '#c070c0'][i % 4]); spot(g, x, y, 1, 1, '#4a2020'); }
     // dusty verge, then the bed of the road
-    for (const s of [-1, 1]) for (let i = 0; i < 90; i++) { const x = c + s * (322 + R() * 40), y = R() * th, r = 22 + R() * 26; wrap(() => { const f = g.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, alpha('#dcb880', 0.8)); f.addColorStop(1, alpha('#dcb880', 0)); g.fillStyle = f; g.fillRect(x - r, y - r, r * 2, r * 2); }); }
-    g.fillStyle = '#6a565a'; g.fillRect(c - 300, 0, 600, th);
+    for (const s of [-1, 1]) for (let i = 0; i < 90; i++) { const x = c + s * (half + 22 + R() * 40), y = R() * th, r = 22 + R() * 26; wrap(() => { const f = g.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, alpha('#dcb880', 0.8)); f.addColorStop(1, alpha('#dcb880', 0)); g.fillStyle = f; g.fillRect(x - r, y - r, r * 2, r * 2); }); }
+    g.fillStyle = '#6a565a'; g.fillRect(c - half, 0, half * 2, th);
     // big worn paving stones that fit together
-    const cols = 9, rows = Math.round(th / 64), cw = 600 / cols, rh = th / rows, pt = (i, j) => { const q = seeded((i + 3) * 977 + ((j % rows + rows) % rows) * 131); const e = i === 0 || i === cols; return [c - 300 + i * cw + (e ? 0 : (q() - 0.5) * cw * 0.55) , j * rh + (q() - 0.5) * rh * 0.6 + (i % 2) * rh * 0.45]; };
+    const cols = Math.round(half / 33.4), rows = Math.round(th / 64), cw = half * 2 / cols, rh = th / rows, pt = (i, j) => { const q = seeded((i + 3) * 977 + ((j % rows + rows) % rows) * 131); const e = i === 0 || i === cols; return [c - half + i * cw + (e ? 0 : (q() - 0.5) * cw * 0.55) , j * rh + (q() - 0.5) * rh * 0.6 + (i % 2) * rh * 0.45]; };
     for (let j = -2; j <= rows; j++) for (let i = 0; i < cols; i++) {
       const Q = seeded(i * 53 + ((j % rows + rows) % rows) * 997 + 5), P = [pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1)], mx = P.reduce((a, q) => a + q[0], 0) / 4, my = P.reduce((a, q) => a + q[1], 0) / 4;
       const V = P.map(([x, y]) => [lerp(x, mx, 0.055), lerp(y, my, 0.055)]), col = ['#a48c88', '#94807f', '#b09a8e', '#8a7a80', '#a89080', '#9c8a90'][Q() * 6 | 0];
@@ -100,7 +100,7 @@ const ROME = {
     for (const x of [-132, 132]) { const f = g.createLinearGradient(c + x - 24, 0, c + x + 24, 0); f.addColorStop(0, 'rgba(50,28,40,0)'); f.addColorStop(0.5, 'rgba(50,28,40,.18)'); f.addColorStop(1, 'rgba(50,28,40,0)'); g.fillStyle = f; g.fillRect(c + x - 24, 0, 48, th); } // cart ruts
     // marble kerbs
     for (const s of [-1, 1]) for (let y = 0; y < th; y += 50) {
-      const x = s > 0 ? c + 298 : c - 326, f = g.createLinearGradient(x, 0, x + 28, 0); f.addColorStop(0, '#fff2d8'); f.addColorStop(0.6, '#dcc4a8'); f.addColorStop(1, '#a88a88');
+      const x = s > 0 ? c + half - 2 : c - half - 26, f = g.createLinearGradient(x, 0, x + 28, 0); f.addColorStop(0, '#fff2d8'); f.addColorStop(0.6, '#dcc4a8'); f.addColorStop(1, '#a88a88');
       g.fillStyle = '#4a3440'; g.fillRect(x - 1, y, 31, 50); g.fillStyle = f; g.fillRect(x, y + 1.6, 28, 46); g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(x, y + 1.6, 28, 2.6); g.fillStyle = 'rgba(70,40,60,.35)'; g.fillRect(x, y + 43, 28, 4.4);
       line(g, `M${x + 6},${y + 12 + R() * 8} L${x + 14},${y + 22} L${x + 11},${y + 34}`, '#b09a98', 1.2, 0.7);
     }

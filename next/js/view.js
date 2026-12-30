@@ -2,7 +2,7 @@
 // tall scenery (top.js) leans outwards, as it would under a camera. The title screen looks down the road to the horizon.
 const view = (() => {
   const cv = document.getElementById('game'), g = cv.getContext('2d', { alpha: false });
-  let vw, vh, dpr, U, hor, bot, cx, q, cam = 0, shake = 0, flash = 0, rowP = [], quality = 0, ROW = 1, art = {}, roadTex;
+  let vw, vh, dpr, U, hor, bot, cx, q, cam = 0, shake = 0, flash = 0, rowP = [], quality = 0, ROW = 1, art = {}, roadTex, wideTex, half = 300;
   const ROAD_W = 2800, ROAD_H = 900, ROAD_Q = 1.2;
   const P0 = -4, P1 = 1.6, STEP = 0.005, table = [];
   const S = p => (p >= 0 ? 0.64 + 0.36 * p : 0.64 * Math.exp(0.5625 * p - 0.45 * p * p)); // how big things look at depth p (0: far edge of play, 1: nearest)
@@ -12,7 +12,8 @@ const view = (() => {
   function resize() {
     vw = innerWidth; vh = innerHeight; dpr = Math.min(devicePixelRatio || 1, quality ? 1.25 : 2); ROW = quality ? 2 : 1;
     cv.width = vw * dpr; cv.height = vh * dpr;
-    U = Math.min(vw / 610, vh / 760); FU = Math.min(vw / 735, vh / 900); oy = vh - Math.min(vh * 0.035, 30); hor = vh * 0.235; bot = vh * (vh > vw ? 0.93 : 0.95); cx = vw / 2;
+    U = Math.min(vw / 610, vh / 760); FU = Math.min(vw / 680, vh / 900); half = clamp(Math.round((vw / FU / 2 - 110) / 20) * 20, 300, 560); // on a wide screen the road takes most of it
+     oy = vh - Math.min(vh * 0.035, 30); hor = vh * 0.235; bot = vh * (vh > vw ? 0.93 : 0.95); cx = vw / 2;
     q = clamp(Math.max(U, FU) * dpr * 1.25, 1, 2.4); // picture pixels per unit
     rowP = []; let p = P0;
     for (let y = Math.floor(hor); y < vh + 40; y += ROW) { const f = (y - hor) / (bot - hor); while (p < P1 && F(p) < f) p += STEP / 2; rowP.push(p); }
@@ -24,6 +25,9 @@ const view = (() => {
     const vg = g.createRadialGradient(cx, vh * 0.52, Math.min(vw, vh) * 0.5, cx, vh * 0.52, Math.hypot(vw, vh) * 0.62); vg.addColorStop(0, 'rgba(40,10,40,0)'); vg.addColorStop(1, 'rgba(40,10,40,.5)'); art.vig = vg; const wm = g.createLinearGradient(0, 0, vw * 0.7, vh); wm.addColorStop(0, 'rgba(255,190,110,.17)'); wm.addColorStop(0.5, 'rgba(255,150,110,.05)'); wm.addColorStop(1, 'rgba(70,40,120,.16)'); art.warm = wm;
     sprites.clear();
   }
+
+  const paveRoad = h => { const c = canvas(ROAD_W * ROAD_Q, ROAD_H * ROAD_Q), k = c.getContext('2d'); k.scale(ROAD_Q, ROAD_Q); ROME.road(k, ROAD_W, ROAD_H, h); c.half = h; return c; };
+  const playRoad = () => (half === 300 ? roadTex : wideTex?.half === half ? wideTex : (wideTex = paveRoad(half)));
 
   // Pictures are drawn once and kept: { img, w, h, ox, oy } in units, feet at (ox, oy).
   const sprites = new Map();
@@ -92,7 +96,7 @@ const view = (() => {
 
   // Draws every picture play needs ahead of time, a few at a time, so nothing hitches later.
   async function warm(tick) {
-    if (!roadTex) { roadTex = canvas(ROAD_W * ROAD_Q, ROAD_H * ROAD_Q); const k = roadTex.getContext('2d'); k.scale(ROAD_Q, ROAD_Q); ROME.road(k, ROAD_W, ROAD_H); }
+    roadTex ??= paveRoad(300); playRoad();
     const jobs = [...Object.keys(PROP_BOX).map(k => () => prop(k)), ...['pilum', 'arrow', 'orb', 'coin', 'donut', 'coffee', 'core'].map(k => () => thing(k))];
     for (let i = 0; i < STEPS; i++) { for (const r of 'GSHC') jobs.push(() => silhouette(soldier(r, i / STEPS), '#2a1030')); jobs.push(() => soldier('C', i / STEPS, 1), () => soldier('S', i / STEPS, 1)); }
     let t = performance.now();
@@ -140,16 +144,16 @@ const view = (() => {
   const circle = (x, y, r, col, a, ring) => { const c = at(x, y); g.save(); g.globalAlpha = a; g.beginPath(); g.arc(c.x, c.y, r * c.s, 0, TAU); if (ring) { g.strokeStyle = col; g.lineWidth = ring * c.s; g.stroke(); } else { g.fillStyle = col; g.fill(); } g.restore(); };
 
   function ground(G) {
-    const s = FU, h = ROAD_H * s, w = ROAD_W * s, x = cx - w / 2 - cam * s, y0 = oy - (900 - G.scroll % ROAD_H) * s;
+    const tex = playRoad(), s = FU, h = ROAD_H * s, w = ROAD_W * s, x = cx - w / 2 - cam * s, y0 = oy - (900 - G.scroll % ROAD_H) * s;
     g.fillStyle = ROME.ground; g.fillRect(-20, -20, vw + 40, vh + 40);
-    for (let y = y0 - Math.ceil((y0 + 20) / h) * h; y < vh + 20; y += h) { g.drawImage(roadTex, x, y, w, h + 0.6); for (const d of [-1, 1]) if (d < 0 ? x > -20 : x + w < vw + 20) g.drawImage(roadTex, 0, 0, 1000 * ROAD_Q, ROAD_H * ROAD_Q, d < 0 ? x - 1000 * s : x + w, y, 1000 * s, h + 0.6); }
+    for (let y = y0 - Math.ceil((y0 + 20) / h) * h; y < vh + 20; y += h) { g.drawImage(tex, x, y, w, h + 0.6); for (const d of [-1, 1]) if (d < 0 ? x > -20 : x + w < vw + 20) g.drawImage(tex, 0, 0, 1000 * ROAD_Q, ROAD_H * ROAD_Q, d < 0 ? x - 1000 * s : x + w, y, 1000 * s, h + 0.6); }
   }
   const NEAR = { column: 354, ruin: 354, brazier: 354, banner: 346, pots: 366, statue: 384, cypress: 392 }; // close enough to the road to show on a phone
   function play(G, dt) {
-    flat = true; const me = G.me; cam += ((me.x - 300) * 0.13 - cam) * Math.min(1, dt * 4);
+    flat = true; const me = G.me; cam += ((me.x - 300) * 0.13 * 300 / half - cam) * Math.min(1, dt * 4);
     ground(G);
-    { const a = at(-28, 0), b = at(628, 0); g.fillStyle = 'rgba(240,208,176,.2)'; g.fillRect(a.x, -20, b.x - a.x, vh + 40); } // a calmer road, so people stand out
-    const seen = G.props.map(p => { const near = NEAR[p.kind]; if (near) p = { ...p, x: 300 + Math.sign(p.x - 300) * near }; return { p, c: at(p.x, p.y) }; }).filter(o => o.c.y > -260 * FU && o.c.y < vh + 260 * FU && Math.abs(o.c.x - cx) < vw / 2 + 320 * FU).sort((a, b) => TOPS.height(a.p) - TOPS.height(b.p));
+    { const a = at(272 - half, 0), b = at(328 + half, 0); g.fillStyle = 'rgba(240,208,176,.2)'; g.fillRect(a.x, -20, b.x - a.x, vh + 40); } // a calmer road, so people stand out
+    const seen = G.props.map(p => { const off = Math.abs(p.x - 300); p = { ...p, x: 300 + Math.sign(p.x - 300) * (half - 300 + (NEAR[p.kind] ?? 300 + (off - 300) * 0.75)) }; return { p, c: at(p.x, p.y) }; }).filter(o => o.c.y > -260 * FU && o.c.y < vh + 260 * FU && Math.abs(o.c.x - cx) < vw / 2 + 320 * FU).sort((a, b) => TOPS.height(a.p) - TOPS.height(b.p));
     for (const o of seen) TOPS.shade(g, o.p, at);
     // clouds' shadows drift over the ground
     for (let i = 0; i < 4; i++) { const span = 2400, y = ((i * 613 + G.scroll * 1 + G.clock * 0.012) % span) - 700, c = at(i * 421 % 900 - 150, y); g.save(); g.globalAlpha = 0.13; g.scale(1.5, 1); g.drawImage(silhouette(cloudSpot(), '#2a1440'), c.x / 1.5 - 260 * FU, c.y - 200 * FU, 520 * FU, 400 * FU); g.restore(); }
@@ -213,5 +217,5 @@ const view = (() => {
     if (G.banner) { const b = G.banner, k = clamp((G.clock - b.born) / 220, 0, 1), out = clamp((b.born + b.ms - G.clock) / 250, 0, 1), size = Math.min(vw / 11, 50); b.lines.forEach((s, i) => text(s, cx + (1 - k) * (i % 2 ? 90 : -90), vh * 0.4 + i * size * 1.12, i ? size * 0.62 : size, i ? '#fff' : b.col, Math.min(k, out))); }
     if (G.say) { const b = G.say, size = Math.min(17, vw / 24), a = clamp((b.until - G.clock) / 300, 0, 1); g.save(); g.globalAlpha = a; g.font = `600 ${size}px "Barlow Semi Condensed", sans-serif`; const L = []; let l = ''; for (const w of b.text.split(' ')) { if (g.measureText(l + w).width > vw * 0.72) { L.push(l); l = ''; } l += w + ' '; } L.push(l); const w = Math.max(...L.map(s => g.measureText(s).width)) + 30, h = L.length * size * 1.25 + 18, y = vh * 0.6; g.fillStyle = '#fff8ea'; g.strokeStyle = INK; g.lineWidth = 3; g.beginPath(); g.roundRect(cx - w / 2, y, w, h, 12); g.stroke(); g.fill(); g.fillStyle = '#2a1420'; g.textAlign = 'center'; L.forEach((s, i) => g.fillText(s.trim(), cx, y + 10 + size * (0.85 + i * 1.25))); g.restore(); }
   }
-  return { resize, draw, warm, flame, toGame, at, soldier, hero, bossPic, setGear, prop, shake: k => { shake = Math.min(1.4, shake + k); }, hurt: () => { flash = 1; }, lighten() { quality = 1; resize(); }, get quality() { return quality; }, get size() { return { vw, vh, U: FU }; } };
+  return { resize, draw, warm, flame, toGame, at, soldier, hero, bossPic, setGear, prop, shake: k => { shake = Math.min(1.4, shake + k); }, hurt: () => { flash = 1; }, lighten() { quality = 1; resize(); }, get quality() { return quality; }, get size() { return { vw, vh, U: FU, half }; } };
 })();

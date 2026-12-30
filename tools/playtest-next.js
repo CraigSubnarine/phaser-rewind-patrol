@@ -13,11 +13,11 @@ function bot({ diff, until, god }) {
       if (G.stage >= until) break;
       if (G.hp < G.P.maxHp && !$('heal').disabled) $('heal').click();
       for (let i = 0; i < 4; i++) { const c = [...document.querySelectorAll('.card:not(:disabled)')]; if (!c.length) break; c[Math.random() * c.length | 0].click(); log.bought++; }
-      if (G.coins < 0 || Object.keys(G.pack).length !== Object.keys(G.owned).filter(k => UPGRADE[k].shape).length) throw Error('backpack does not match the gear owned');
+      const cs = Object.values(G.pack).flat().map(String); if (new Set(cs).size !== cs.length || !Object.values(G.pack).every(inBag)) throw Error('two things share a place in the backpack'); if (G.coins < 0 || Object.keys(G.pack).length !== Object.keys(G.owned).filter(k => UPGRADE[k].shape).length) throw Error('backpack does not match the gear owned');
       $('leave').click();
     }
     const m = G.me, foe = [...G.foes, G.boss].filter(Boolean).sort((a, b) => b.y - a.y)[0]; let best = 1e9, bx = m.x, by = m.y;
-    for (const dx of [-90, -45, 0, 45, 90]) for (const dy of [-45, 0, 45]) { const x = Math.max(34, Math.min(566, m.x + dx)), y = Math.max(560, Math.min(862, m.y + dy)); let c = Math.abs(x - (foe ? foe.x : 300)) * 0.25 + Math.abs(y - 800) * 0.1 + Math.hypot(dx, dy) * 0.05;
+    for (const dx of [-90, -45, 0, 45, 90]) for (const dy of [-45, 0, 45]) { const x = Math.max(LO(), Math.min(HI(), m.x + dx)), y = Math.max(560, Math.min(862, m.y + dy)); let c = Math.abs(x - (foe ? foe.x : 300)) * 0.25 + Math.abs(y - 800) * 0.1 + Math.hypot(dx, dy) * 0.05;
       for (const s of G.shots) for (const t of [0.12, 0.3, 0.5]) { const d = Math.hypot(s.x + s.vx * t - x, s.y + s.vy * t - y); if (d < 55) c += (55 - d) * 6; }
       for (const e of G.foes) if (Math.hypot(e.x - x, e.y + (e.dvy || 0) * 0.3 - y) < 80) c += 300; for (const k of G.marks) if (Math.hypot(k.x - x, k.y - y) < 62) c += 400; if (G.boss?.dash && Math.hypot(G.boss.dash.tx - x, G.boss.dash.ty - y) < 120) c += 500;
       if (c < best) { best = c; bx = x; by = y; } }
@@ -32,9 +32,9 @@ function bot({ diff, until, god }) {
   const srv = await require('./server').serve(ROOT), b = await chromium.launch();
   const open = async (w, h, o = {}) => { const p = await b.newPage({ viewport: { width: w, height: h }, ...o }); p.on('pageerror', e => { ok(false, 'page error: ' + e.message + (e.stack || '').split('\n')[1]); }); await p.goto(srv.url + '/next/index.html'); await p.waitForFunction(() => screen === 'menu', null, { timeout: 60000 }); return p; };
   if (!part || part === 'rules') {
-    const p = await open(390, 844);
-    for (const [diff, n] of [['easy', 2], ['normal', 4], ['hard', 2]]) for (let i = 0; i < n; i++) { const r = await p.evaluate(bot, { diff, until: 10 }); ok(!r.stuck && (r.over || r.stage >= 10), `${diff}: reached wave ${r.stage}${r.over ? ' and fell' : ''}, ${r.lost} hits, ${r.mins} min, bosses ${r.boss} s, coins at shop ${r.coins}`); }
-    await p.close();
+    for (const [w, h] of [[390, 844], [1280, 720]]) { const p = await open(w, h);
+    for (const [diff, n] of [['easy', 1], ['normal', 3], ['hard', 1]]) for (let i = 0; i < n; i++) { const r = await p.evaluate(bot, { diff, until: 10 }); ok(!r.stuck && (r.over || r.stage >= 10), `${w}x${h} ${diff}: reached wave ${r.stage}${r.over ? ' and fell' : ''}, ${r.lost} hits, ${r.mins} min, bosses ${r.boss} s, coins at shop ${r.coins}`); }
+    await p.close(); }
   }
   if (!part || part === 'long') {
     const p = await open(390, 844), all = []; for (let i = 0; i < 3; i++) { const r = await p.evaluate(bot, { diff: 'normal', until: 50, god: true }); all.push(...r.boss); ok(!r.stuck && r.stage === 50 && r.boss.length === 10, `whole run with no damage taken: ${r.mins} min, bosses ${r.boss} s, power ${r.power}`); }
@@ -51,6 +51,18 @@ function bot({ diff, until, god }) {
     await p.evaluate(() => { for (let i = 0; i < 60 * 9; i++) { G.invulnUntil = 1e9; aim(300 + Math.sin(i / 40) * 170, 760); step(1 / 60); } }); await p.waitForTimeout(150); await shot('play');
     await p.evaluate(() => { G.coins = 60; Object.assign(G, { foes: [], shots: [], timers: [], stage: 5 }); openShop(); }); await p.waitForTimeout(100); await seen('#leave'); await p.locator('.card:not(:disabled)').first().click(); await shot('shop');
     ok(await p.evaluate(() => Object.keys(G.owned).length === 1 && document.documentElement.scrollWidth <= innerWidth), `${n}: buying works, nothing wider than the screen`);
+    // the backpack: drag a piece to the far corner, onto another piece, and out of the bag; then turn one
+    await p.evaluate(() => { G.owned = { scutum: 1, aquila: 1, magnum: 1 }; G.spent = { scutum: 9, aquila: 9, magnum: 9 }; G.pack = packed(G.owned); shop.sel = null; refresh(); drawShop(); $('bag').scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(80);
+    const cell = (x, y) => p.evaluate(([x, y]) => { const r = $('bag').querySelectorAll('s')[y * 4 + x].getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, [x, y]), first = id => p.evaluate(id => G.pack[id][0], id), packNow = () => p.evaluate(() => JSON.stringify(G.pack));
+    const cdp = o.hasTouch && await p.context().newCDPSession(p), send = (type, q) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: q ? [q] : [] });
+    const drag = async (a, b, mid) => { if (cdp) { await send('touchStart', a); for (let i = 1; i <= 6; i++) await send('touchMove', { x: a.x + (b.x - a.x) * i / 6, y: a.y + (b.y - a.y) * i / 6 }); if (mid) await shot(mid); await send('touchEnd'); } else { await p.mouse.move(a.x, a.y); await p.mouse.down(); await p.mouse.move(b.x, b.y, { steps: 6 }); if (mid) await shot(mid); await p.mouse.up(); } await p.waitForTimeout(90); };
+    const a0 = await first('magnum'), free = await p.evaluate(() => { for (let y = 2; y >= 0; y--) for (let x = 3; x >= 0; x--) if (!Object.values(G.pack).flat().some(c => c[0] === x && c[1] === y)) return [x, y]; }); await drag(await cell(...a0), await cell(...free), 'drag'); ok(String(await first('magnum')) === String(free), `${n}: dragging moves a piece to an empty tile`);
+    const s0 = await first('scutum'); await drag(await cell(...free), await cell(...s0)); ok(String(await first('magnum')) === String(s0) && await p.evaluate(() => { const c = Object.values(G.pack).flat().map(String); return new Set(c).size === c.length && Object.keys(G.pack).length === 3; }), `${n}: dropping on another piece makes it move over`);
+    const kept = await packNow(); await drag(await cell(...await first('aquila')), { x: 4, y: 4 }); ok(await packNow() === kept, `${n}: dropping outside puts it back`);
+    await drag(await cell(...await first('aquila')), await cell(3, 2)); ok(await p.evaluate(() => String(G.pack.aquila) === '3,1,3,2'), `${n}: a tall piece dropped on the bottom row snaps inside`); const kept2 = await packNow();
+    await p.waitForTimeout(150);
+    await p.evaluate(() => { shop.sel = null; drawShop(); }); const q = await cell(...await first('aquila')); if (cdp) await p.touchscreen.tap(q.x, q.y); else await p.mouse.click(q.x, q.y); await p.waitForTimeout(120); await shot('turn'); await seen('[data-turn]'); await p.locator('[data-turn]').click({ timeout: 4000 }).catch(() => {}); ok(await packNow() !== kept2, `${n}: tapping picks a piece and Turn turns it`);
+    await p.evaluate(() => { shop.sel = null; drawShop(); }); await p.locator('[data-piece=scutum]').press('Enter'); ok(await p.evaluate(() => shop.sel === 'scutum'), `${n}: pieces can be picked from the keyboard`);
     await p.evaluate(() => { show('play'); newRun('normal'); G.hp = 1; G.invulnUntil = 0; hitMe(); }); await p.waitForFunction(() => screen === 'end', null, { timeout: 8000 }).catch(() => {}); await seen('#again'); await shot('end'); await p.click('#again'); await p.waitForTimeout(400);
     const c0 = await p.evaluate(() => G.clock); await p.waitForTimeout(200); ok(await p.evaluate(c => G.clock > c && G.hp === 3 && !G.me.gone, c0), `${n}: falling shows the end screen, and trying again works`);
     await p.close();

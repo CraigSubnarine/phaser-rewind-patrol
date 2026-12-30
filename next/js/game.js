@@ -1,7 +1,13 @@
-// The rules of play. The road is 600 wide and 900 deep: seen from above; soldiers come from small y, Vega walks the lower half. Times are ms.
+// The rules of play. The road is 900 deep and at least 600 wide (wider on wide screens, see setHalf), centred on x = 300: seen from above; soldiers come from small y, Vega walks the lower half. Times are ms.
 const G = { t: 0, clock: 0, scroll: 0, streak: 0, foes: [], shots: [], bolts: [], picks: [], fx: [], floats: [], marks: [], fallen: [], partners: [], props: [], timers: [], me: null, boss: null, P: BASE_STATS, on: false,
   motes: Array.from({ length: 26 }, () => ({ x: Math.random(), y: Math.random(), z: Math.random(), k: Math.random() * 9 })) };
 const E = ERAS[0]; // Rome: the first timeline to be rebuilt
+let HALF = 300; // half the road's width; the same soldiers come on a wide road, just more spread out, so scores stay comparable
+const wide = (k = 1) => 1 + k * (HALF / 300 - 1), LO = () => 300 - HALF, HI = () => 300 + HALF;
+function setHalf(h) { // the screen changed shape: slide everyone to the same place on the new road
+  const k = h / HALF, fit = (o, f) => { if (o[f] !== undefined) o[f] = 300 + (o[f] - 300) * k; }; HALF = h; if (k === 1) return;
+  for (const o of [G.me, G.boss, G.boss?.dash, ...G.partners, ...G.foes, ...G.picks, ...G.shots, ...G.marks]) if (o) for (const f of ['x', 'tx', 'homeX', 'fromX']) fit(o, f);
+}
 const SHOT_R = 7; // an enemy shot hurts at its tip, the ringed part
 const rand = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0], drop1 = (list, o) => { const i = list.indexOf(o); if (i >= 0) list.splice(i, 1); };
 const after = (ms, fn) => G.timers.push({ at: G.t + ms, fn });
@@ -51,12 +57,12 @@ function startStage(n) {
 // How a formation comes on: marching down the road from the city, streaming in from both sides, or in two wings.
 const ENTRANCES = [
   (r, c, hx) => ({ fromX: hx, fromY: -520 - r * 110, wait: r * 160 }),
-  (r, c, hx) => ({ fromX: hx < 300 ? -190 : 790, fromY: 40 + r * 60, wait: Math.abs(hx - 300) * 2.2 + r * 120 }),
+  (r, c, hx) => ({ fromX: hx < 300 ? LO() - 190 : HI() + 190, fromY: 40 + r * 60, wait: Math.abs(hx - 300) * 2.2 / wide() + r * 120 }),
   (r, c, hx) => ({ fromX: 300 + (hx - 300) * 0.12, fromY: -640, wait: (r * 7 + c) * 55 }),
 ];
 function spawnWave(s) {
   const st = STAGES[s]; G.left = 0; G.waveOn = true; G.nextCharge = G.t + 3000; G.nextShot = G.t + 1600;
-  if (st.formation) { const rows = st.formation, cols = Math.max(...rows.map(r => r.length)), enter = ENTRANCES[G.stage % 3]; rows.forEach((row, r) => [...row].forEach((role, c) => { if (role === '.') return; const hx = 300 + (c - (cols - 1) / 2) * 76, w = enter(r, c, hx); foe(w.fromX, w.fromY, role, { mode: 'hold', homeX: hx, homeY: 80 + r * 84, ...w, born: G.et + w.wait, ms: 1700 }); })); }
+  if (st.formation) { const rows = st.formation, cols = Math.max(...rows.map(r => r.length)), enter = ENTRANCES[G.stage % 3]; rows.forEach((row, r) => [...row].forEach((role, c) => { if (role === '.') return; const hx = 300 + (c - (cols - 1) / 2) * 76 * wide(0.6), w = enter(r, c, hx); foe(w.fromX, w.fromY, role, { mode: 'hold', homeX: hx, homeY: 80 + r * 84, ...w, born: G.et + w.wait, ms: 1700 }); })); }
   if (st.stream) { const d0 = st.formation ? 3000 : 0; st.stream.forEach((row, i) => [...row].forEach((role, k) => { G.left++; after(d0 + i * 2800 + k * 270, () => { G.left--; foe(300, -520, role, { mode: 'stream', age: 0, side: i % 2 ? -1 : 1, phase: i * 0.9 }); }); })); }
 }
 function foe(x, y, role, o) { const hp = soldierHp(level()) * ROLES[role].hp, e = { x, y, z: 0, role, hp, maxHp: hp, step: Math.random(), vx: 0, hitT: 0, ...o }; G.foes.push(e); return e; }
@@ -98,7 +104,7 @@ function killFoe(e, mine) {
   const roll = Math.random(), c = COIN_CHANCE * G.P.coinChance;
   if (roll < c || ROLES[e.role].coin) drop('coin', e.x, e.y); else if (roll < c + 0.03) drop('donut', e.x, e.y);
 }
-function drop(kind, x, y, o) { G.picks.push({ kind, x: clamp(x, 30, 570), y, z: 40, vx: rand(-40, 40), vy: 110, vz: 240, age: 0, ...o }); }
+function drop(kind, x, y, o) { G.picks.push({ kind, x: clamp(x, LO() + 30, HI() - 30), y, z: 40, vx: rand(-40, 40), vy: 110, vz: 240, age: 0, ...o }); }
 function score(n) { G.score += n; hud(); }
 
 // ---- enemies ----
@@ -106,11 +112,11 @@ const toMe = (x, y) => Math.atan2(G.me.x - x, G.me.y - y); // 0 = straight at th
 function shoot(x, y, kind, speed, a) { G.shots.push({ x, y, kind, vx: Math.sin(a) * speed, vy: Math.cos(a) * speed }); }
 const easeOut = k => 1 - (1 - k) ** 3;
 function moveFoes(dt) {
-  const sway = Math.sin(G.et / 900) * 46, S = G.diff.shotSpeed;
+  const sway = Math.sin(G.et / (900 * wide(0.3))) * 46 * wide(), S = G.diff.shotSpeed;
   for (const e of [...G.foes]) {
     const ox = e.x, oy = e.y;
     if (e.mode === 'hold') { const k = clamp((G.et2(e.born)) / e.ms, 0, 1); e.settled = k >= 1; e.x = lerp(e.fromX, e.homeX + sway, easeOut(k)); e.y = lerp(e.fromY, e.homeY + Math.sin(G.et / 600 + e.homeX) * 5, easeOut(k)); }
-    else if (e.mode === 'stream') { e.age += dt; e.y = -520 + (e.age < 1.2 ? e.age * 430 : 516 + (e.age - 1.2) * 150); const k = clamp((e.y + 400) / 500, 0, 1); e.x = 300 + k * e.side * Math.sin(e.age * 1.6 + e.phase) * 215; if (e.y > 980) { drop1(G.foes, e); continue; } }
+    else if (e.mode === 'stream') { e.age += dt; e.y = -520 + (e.age < 1.2 ? e.age * 430 : 516 + (e.age - 1.2) * 150); const k = clamp((e.y + 400) / 500, 0, 1); e.x = 300 + k * e.side * (Math.sin(e.age * 1.6 + e.phase) * 215 * wide(0.5) + 90 * wide() - 90); if (e.y > 980) { drop1(G.foes, e); continue; } }
     else if (e.dive) { e.x += e.dvx * dt; e.y += e.dvy * dt; if (Math.random() < dt * 22) puff(e.x, e.y); if (e.y > 990) { if (e.homeX === undefined) { drop1(G.foes, e); continue; } Object.assign(e, { mode: 'hold', dive: false, fromX: e.homeX, fromY: -560, born: G.et, ms: 1900 }); } }
     e.push = Math.max(0, (e.push || 0) - dt * 60);
     e.vx = lerp(e.vx, (e.x - ox) / Math.max(dt, 0.001), 0.2); e.step += Math.max(0.5, Math.hypot(e.x - ox, (e.y - oy) || 0) / Math.max(dt, 0.001) / 190) * dt; e.z = 0;
@@ -120,7 +126,7 @@ function moveFoes(dt) {
     if (!m.gone && Math.hypot(e.x - m.x, e.y - m.y) < HIT[e.role] + HIT.vega - 5 && hitMe()) killFoe(e, false);
   }
   if (G.me.gone) return;
-  const press = (1 + 0.2 * eraNo() + 0.04 * ((G.stage - 1) % STAGES_PER_ERA)) * G.diff.fire * (G.stage < 5 ? 0.75 : 1); // the first waves go easy
+  const press = (1 + 0.2 * eraNo() + 0.04 * ((G.stage - 1) % STAGES_PER_ERA)) * G.diff.fire * wide(0.25) * (G.stage < 5 ? 0.75 : 1); // the first waves go easy
   if (G.t > G.nextCharge) { G.nextCharge = G.t + 1500 / G.diff.fire; const e = pick(G.foes.filter(x => x.role === 'C' && !x.windup && !x.dive && (x.settled || x.mode === 'stream' && x.y > 60 && x.y < 400))); if (e) e.windup = G.et + 420; }
   if (G.t > G.nextShot) {
     const can = G.foes.filter(x => x.role !== 'C' && !x.snipeAt && x.y > 0 && x.y < 620); G.nextShot = G.t + (can.length ? 1000 : 300) / press; const e = pick(can); if (!e) return;
@@ -139,7 +145,7 @@ function moveBoss(dt) {
   const b = G.boss; if (!b) return; const cfg = b.cfg, sp = G.diff.shotSpeed / 250;
   b.age += dt * 1000; b.hurtT -= dt * 1000; b.flashT -= dt * 1000; const ox = b.x;
   if (!b.ready) { const k = clamp((G.t - b.born) / 2600, 0, 1); b.y = lerp(-640, 190, easeOut(k)); b.run += dt * 1.5; if (Math.random() < dt * 14) puff(b.x + rand(-40, 40), b.y, 18); if (k === 1) { b.ready = true; b.run = 0; b.readyAt = G.et; b.next = G.t + 900; say(cfg.taunts[0]); view.shake(0.5); sound.boom(260, 0.14); } return; }
-  if (b.dash) dashBoss(b, dt); else { const k = G.et - b.readyAt, hover = cfg.move === 'hover', x = 300 + Math.sin(k / (hover ? 2100 : 1300)) * (hover ? 130 : 185), e = Math.min(1, dt * 4); b.x += (x - b.x) * e; b.y += (190 + (hover ? Math.sin(k / 800) * 18 : 0) - b.y) * e; }
+  if (b.dash) dashBoss(b, dt); else { const k = G.et - b.readyAt, hover = cfg.move === 'hover', x = 300 + Math.sin(k / ((hover ? 2100 : 1300) * wide(0.4))) * (hover ? 130 : 185) * wide(), e = Math.min(1, dt * 4); b.x += (x - b.x) * e; b.y += (190 + (hover ? Math.sin(k / 800) * 18 : 0) - b.y) * e; }
   b.tilt = lerp(b.tilt || 0, clamp((b.x - ox) / Math.max(dt, 0.001) * 0.0003, -0.09, 0.09), 0.1);
   b.wind = clamp(b.wind + (b.windTo ? 5 : -4) * dt, 0, 1); if (b.windTo && G.t > b.windTo) b.windTo = 0;
   const n = cfg.phases.length, ph = Math.min(n - 1, Math.floor((1 - b.hp / b.maxHp) * n));
@@ -160,10 +166,10 @@ function bossAttack(b, name, arg, sp) {
     case 'fan': { const n = 5 + b.phase; for (let i = 0; i < n; i++) shoot(b.x, y, kind, 220 * sp, -0.8 + 1.6 * i / (n - 1)); return 400; }
     case 'aimed': return ticks(3 + b.phase, 160, () => { if (!G.me.gone) shoot(b.x, b.y + 70, kind, 320 * sp, toMe(b.x, b.y + 70)); });
     case 'ring': { const n = 14 + 4 * b.phase, off = Math.random(); for (let i = 0; i < n; i++) shoot(b.x, b.y, kind, 200 * sp, (i + off) / n * TAU); ring(b.x, b.y, 80, 240, '#ff4fd8'); view.shake(0.3); return 600; }
-    case 'wall': { const gap = Math.random() * 10 | 0; for (let i = 0; i < 12; i++) if (i !== gap && i !== gap + 1) shoot(25 + i * 50, b.y + 40, kind, 170 * sp, 0); return 900; }
-    case 'rain': return ticks(11, 150, () => { const x = clamp(G.me.x + rand(-210, 210), 40, 560), ry = clamp(G.me.y + rand(-150, 110), 470, 860); G.marks.push({ x, y: ry, r: 38, born: G.t, life: 950 }); G.shots.push({ kind, x, y: ry, z: 1000, vx: 0, vy: 0, vz: -1000 / 0.95, fall: true }); });
-    case 'charge': b.dash = { at: G.t + 480, x: b.x, y: b.y, tx: clamp(G.me.x, 90, 510), ty: Math.min(G.me.y, 850) }; say(b.main ? 'FOR ROME!' : 'RAAAH!', 700); return 2100;
-    case 'summon': { const role = arg || 'G', n = Math.min(role === 'H' ? 2 : 3 + b.phase, 8 - G.foes.length); for (let i = 0; i < n; i++) { const x = 300 + (i - (n - 1) / 2) * 110; foe(i % 2 ? 790 : -190, 330, role, { mode: 'hold', homeX: x, homeY: 385, fromX: i % 2 ? 790 : -190, fromY: 330, born: G.et + i * 90, ms: 1200 }); } G.nextCharge = G.t + 2000; return 1000; }
+    case 'wall': { const n = Math.round(HALF / 25), gap = Math.random() * 10 | 0; for (let i = 0; i < n; i++) if ((i - gap + 12) % 12 > 1) shoot(LO() + 25 + i * 50, b.y + 40, kind, 170 * sp, 0); return 900; }
+    case 'rain': return ticks(11, 150, () => { const x = clamp(G.me.x + rand(-210, 210), LO() + 40, HI() - 40), ry = clamp(G.me.y + rand(-150, 110), 470, 860); G.marks.push({ x, y: ry, r: 38, born: G.t, life: 950 }); G.shots.push({ kind, x, y: ry, z: 1000, vx: 0, vy: 0, vz: -1000 / 0.95, fall: true }); });
+    case 'charge': b.dash = { at: G.t + 480, x: b.x, y: b.y, tx: clamp(G.me.x, LO() + 70, HI() - 70), ty: Math.min(G.me.y, 850) }; say(b.main ? 'FOR ROME!' : 'RAAAH!', 700); return 2100;
+    case 'summon': { const role = arg || 'G', n = Math.min(role === 'H' ? 2 : 3 + b.phase, 8 - G.foes.length); for (let i = 0; i < n; i++) { const x = 300 + (i - (n - 1) / 2) * 110 * wide(0.6), from = i % 2 ? HI() + 190 : LO() - 190; foe(from, 330, role, { mode: 'hold', homeX: x, homeY: 385, fromX: from, fromY: 330, born: G.et + i * 90, ms: 1200 }); } G.nextCharge = G.t + 2000; return 1000; }
   }
   return 0;
 }
@@ -205,7 +211,7 @@ function useItem() {
   const a = G.P?.active; if (!G.on || G.over || !a || G.charge < a.active.charge || !G.waveOn && !G.boss) return;
   const fx = a.active.effect; if (fx === 'skip' && G.boss) return void float('NOT ON BOSSES', G.me.x, G.me.y, '#ff9a9a');
   G.charge = 0; itemHud(); sound.jingle([523, 784, 1318]);
-  if (fx === 'clear') { view.shake(1.1); sound.sample('blast', 1, 0.8, 0); for (let i = 0; i < 9; i++) after(i * 70, () => { const x = rand(60, 540), y = rand(90, 480); ring(x, y, 20, 190, '#ffb040', 500); sparks(x, y, 40, 16, '#ff9a3a'); sound.boom(180, 0.1); }); for (const e of [...G.foes]) if (e.y > -300) killFoe(e, true); if (G.boss?.ready) hurtFoe(G.boss, G.boss.maxHp * 0.12); G.shots = []; }
+  if (fx === 'clear') { view.shake(1.1); sound.sample('blast', 1, 0.8, 0); for (let i = 0; i < 9; i++) after(i * 70, () => { const x = rand(LO() + 60, HI() - 60), y = rand(90, 480); ring(x, y, 20, 190, '#ffb040', 500); sparks(x, y, 40, 16, '#ff9a3a'); sound.boom(180, 0.1); }); for (const e of [...G.foes]) if (e.y > -300) killFoe(e, true); if (G.boss?.ready) hurtFoe(G.boss, G.boss.maxHp * 0.12); G.shots = []; }
   else if (fx === 'skip') { G.timers = G.timers.filter(t => t.keep); G.left = 0; for (const e of [...G.foes]) killFoe(e, false); G.shots = []; G.streakTo = 1; after(700, () => { G.streakTo = 0; }); }
   else if (fx === 'freeze') { G.frozenUntil = G.t + 5000; G.shots = []; G.marks = []; }
   else if (fx === 'invuln') { G.guardUntil = G.t + G.P.testudoMs; if (G.P.testudoShield) G.shield = G.P.shieldMax; }
@@ -227,11 +233,11 @@ function step(dt) {
   if (!G.on) return;
 
   if (!m.gone) {
-    const k = keys, sp = P.moveSpeed; if (k.x || k.y) aim(m.tx + k.x * sp * dt, m.ty + k.y * sp * dt);
+    const k = keys, sp = P.moveSpeed * wide(0.35); if (k.x || k.y) aim(m.tx + k.x * sp * dt, m.ty + k.y * sp * dt);
     const dx = m.tx - m.x, dy = m.ty - m.y, d = Math.hypot(dx, dy), s = sp * dt, ox = m.x; if (d > s) { m.x += dx / d * s; m.y += dy / d * s; } else { m.x = m.tx; m.y = m.ty; }
     const v = (m.x - ox) / Math.max(dt, 0.001); m.lean += (clamp(v / 330, -1, 1) - m.lean) * Math.min(1, dt * 12); m.p = (m.p + dt * (1.5 + Math.abs(v) / 420)) % 1; m.kick = Math.max(0, m.kick - dt * 9); m.shield = G.shield;
     const f = Math.floor(m.p * 2); if (f !== m.foot) { m.foot = f; puff(m.x + (f ? 9 : -9), m.y + 6, 7); }
-    for (const w of G.partners) { const e = Math.min(1, dt * 8), wx = w.x; w.x += (clamp(m.x - 66, 24, 576) - w.x) * e; w.y += (m.y + 12 - w.y) * e; w.lean += (clamp((w.x - wx) / Math.max(dt, 0.001) / 330, -1, 1) - w.lean) * e; w.p = (w.p + dt * 1.7) % 1; w.kick = Math.max(0, w.kick - dt * 9); }
+    for (const w of G.partners) { const e = Math.min(1, dt * 8), wx = w.x; w.x += (clamp(m.x - 66, LO(), HI()) - w.x) * e; w.y += (m.y + 12 - w.y) * e; w.lean += (clamp((w.x - wx) / Math.max(dt, 0.001) / 330, -1, 1) - w.lean) * e; w.p = (w.p + dt * 1.7) % 1; w.kick = Math.max(0, w.kick - dt * 9); }
     if (G.waveOn || G.boss?.ready) fire();
   }
   if (G.shield < P.shieldMax) { if (G.t >= G.shieldAt) { G.shield++; G.shieldAt = G.t + P.shieldRecharge; hud(); sound.beep(700, 80, 0.03, 1200); } } else G.shieldAt = G.t + P.shieldRecharge;
@@ -239,32 +245,55 @@ function step(dt) {
   if (!G.frozen) { moveFoes(dt); moveBoss(dt); } else if (G.boss) { G.boss.flashT -= dt * 1000; if (G.boss.next < Infinity) G.boss.next += dt * 1000; if (G.boss.stream) G.boss.stream.next += dt * 1000; if (G.boss.dash) G.boss.dash.at += dt * 1000; if (!G.boss.ready) G.boss.born += dt * 1000; }
 
   for (const b of [...G.bolts]) {
-    b.x += b.vx * dt; b.y += b.vy * dt; if (b.y < -60 || b.x < -120 || b.x > 720) { drop1(G.bolts, b); continue; }
+    b.x += b.vx * dt; b.y += b.vy * dt; if (b.y < -60 || b.x < LO() - 120 || b.x > HI() + 120) { drop1(G.bolts, b); continue; }
     for (const e of G.boss?.ready ? [...G.foes, G.boss] : [...G.foes]) { const boss = e === G.boss; if (b.hit.has(e) || Math.hypot(b.x - e.x, b.y - e.y) > (boss ? HIT.boss : HIT[e.role]) + 5) continue; b.hit.add(e); hurtFoe(e, b.dmg, b); if (b.pierce > 0) { b.pierce--; if (!b.arrow) b.dmg *= PIERCE_KEEP; } else { drop1(G.bolts, b); break; } }
   }
   if (!G.frozen) for (const s of [...G.shots]) {
     s.x += s.vx * dt; s.y += s.vy * dt; if (s.fall) { s.z += s.vz * dt; if (s.z <= 30) { drop1(G.shots, s); for (let i = 0; i < 4; i++) puff(s.x, s.y, 11); ring(s.x, s.y, 4, 60, '#ff7a9a', 260); sound.beep(150, 60, 0.04, 60); if (!m.gone && Math.hypot(s.x - m.x, s.y - m.y) < 38 + HIT.vega * 0.5) hitMe(); } continue; }
-    if (s.y > 1010 || s.y < -200 || s.x < -90 || s.x > 690) drop1(G.shots, s); else if (!m.gone && Math.hypot(s.x - m.x, s.y - m.y) < HIT.vega + SHOT_R && hitMe()) drop1(G.shots, s);
+    if (s.y > 1010 || s.y < -200 || s.x < LO() - 90 || s.x > HI() + 90) drop1(G.shots, s); else if (!m.gone && Math.hypot(s.x - m.x, s.y - m.y) < HIT.vega + SHOT_R && hitMe()) drop1(G.shots, s);
   }
   G.marks = G.marks.filter(k => G.t < k.born + k.life);
   for (const p of [...G.picks]) {
     p.age += dt * 1000; const d = Math.hypot(p.x - m.x, p.y - m.y), pull = !m.gone && (G.vacuum || p.age > 500 && (p.kind === 'coffee' || p.kind === 'core' || p.kind === 'coin' && d < P.magnet));
-    p.z = Math.max(0, p.z + p.vz * dt); p.vz -= 780 * dt; if (p.z === 0 && p.vz < -90) p.vz *= -0.45; if (pull) { const s = 520 * dt; p.x += (m.x - p.x) / Math.max(d, 1) * Math.min(s, d); p.y += (m.y - p.y) / Math.max(d, 1) * Math.min(s, d); } else { p.x = clamp(p.x + p.vx * dt, 20, 580); p.y += p.vy * dt; p.vy += (110 - p.vy) * dt * 2; }
+    p.z = Math.max(0, p.z + p.vz * dt); p.vz -= 780 * dt; if (p.z === 0 && p.vz < -90) p.vz *= -0.45; if (pull) { const s = 520 * dt; p.x += (m.x - p.x) / Math.max(d, 1) * Math.min(s, d); p.y += (m.y - p.y) / Math.max(d, 1) * Math.min(s, d); } else { p.x = clamp(p.x + p.vx * dt, LO() + 20, HI() - 20); p.y += p.vy * dt; p.vy += (110 - p.vy) * dt * 2; }
     if (!m.gone && d < 36) take(p); else if (p.y > 1010) drop1(G.picks, p);
   }
   if (G.waveOn && !G.left && !G.foes.length && !G.over) { G.waveOn = false; G.coins += (2 + eraNo()) * P.coinMult; hud(); if (P.o2Every && G.stage % P.o2Every === 0) G.hp = Math.min(P.maxHp, G.hp + 1); after(900, () => { if (!G.over) startStage(G.stage + 1); }); }
   bossHud();
 }
-const aim = (x, y) => { if (G.me) { G.me.tx = clamp(x, 34, 566); G.me.ty = clamp(y, 460, 862); } };
+const aim = (x, y) => { if (G.me) { G.me.tx = clamp(x, LO() - 2, HI() + 2); G.me.ty = clamp(y, 460, 862); } };
 
 // ---- the shop's stock ----
 const STOCK = UPGRADES.filter(u => (!u.era || u.era === 'rome')); // gear from the other timelines comes with those timelines
 function rollOffers() { const open = STOCK.filter(u => (G.owned[u.id] || 0) < u.max), mixUp = a => a.map(u => [Math.random(), u]).sort((a, b) => a[0] - b[0]).map(x => x[1]), local = mixUp(open.filter(u => u.era)).slice(0, 2); return [...local, ...mixUp(open.filter(u => !u.era)).slice(0, 4 - local.length)]; }
-const packed = owned => pack(Object.keys(owned).filter(id => UPGRADE[id].shape).map(id => ({ id, cells: cellsOf(SHAPES[UPGRADE[id].shape]) })), BACKPACK.w, G.packRows);
+// The backpack keeps the places you gave things. G.pack = { id: [[x, y], ...] }
+const shapeOfGear = id => cellsOf(SHAPES[UPGRADE[id].shape]), overlaps = (a, b) => a.some(([x, y]) => b.some(c => c[0] === x && c[1] === y));
+const inBag = cells => cells.every(([x, y]) => x >= 0 && y >= 0 && x < BACKPACK.w && y < G.packRows);
+// Everything in `owned` packed: what's in `keep` stays put and the rest fits round it; failing that, all of it is repacked.
+function packed(owned, keep = {}) {
+  const ids = Object.keys(owned).filter(id => UPGRADE[id].shape), stay = Object.fromEntries(ids.filter(id => keep[id]).map(id => [id, keep[id]])), piece = id => ({ id, cells: shapeOfGear(id) });
+  const rest = pack(ids.filter(id => !stay[id]).map(piece), BACKPACK.w, G.packRows, Object.values(stay).flat());
+  return rest ? { ...stay, ...rest } : pack(ids.map(piece), BACKPACK.w, G.packRows);
+}
+// Put one piece on these cells. Whatever is there moves over: into the space just left if it can, or any other. Returns the new pack or null.
+function placed(id, cells) {
+  if (!inBag(cells)) return null; const stay = { [id]: cells }, moved = [];
+  for (const [o, c] of Object.entries(G.pack)) if (o !== id) overlaps(c, cells) ? moved.push(o) : (stay[o] = c);
+  const rest = pack(moved.map(o => ({ id: o, cells: shapeOfGear(o) })), BACKPACK.w, G.packRows, Object.values(stay).flat()); if (rest) return { ...stay, ...rest };
+  const all = pack(Object.keys(G.pack).filter(o => o !== id).map(o => ({ id: o, cells: shapeOfGear(o) })), BACKPACK.w, G.packRows, cells); return all && { [id]: cells, ...all };
+}
+const corner = cells => [Math.min(...cells.map(c => c[0])), Math.min(...cells.map(c => c[1]))];
+const atCorner = cells => { const [x, y] = corner(cells); return cells.map(c => [c[0] - x, c[1] - y]).sort((a, b) => a[1] - b[1] || a[0] - b[0]); };
+const turned = cells => { const all = turns(shapeOfGear(cells.id)), i = all.findIndex(t => String(t) === String(atCorner(cells.at))); return all[(i + 1) % all.length]; };
+function turnPiece(id) { // round in place, or as near as it will go
+  const now = G.pack[id], t = turned({ id, at: now }), [x0, y0] = corner(now), spots = []; for (let y = 0; y < G.packRows; y++) for (let x = 0; x < BACKPACK.w; x++) spots.push([x, y]);
+  spots.sort((a, b) => Math.hypot(a[0] - x0, a[1] - y0) - Math.hypot(b[0] - x0, b[1] - y0));
+  for (const [x, y] of spots) { const p = placed(id, t.map(c => [c[0] + x, c[1] + y])); if (p) { G.pack = p; return true; } } return false;
+}
 function buy(u) {
   const cost = priceOf(u, G.owned); if (G.coins < cost) return 'coins';
   const next = { ...G.owned, [u.id]: (G.owned[u.id] || 0) + 1 }; if (u.active) for (const o of UPGRADES) if (o.active && o !== u && next[o.id]) { G.coins += Math.floor(G.spent[o.id] / 2); delete next[o.id]; delete G.spent[o.id]; G.charge = 0; }
-  const p = packed(next); if (!p) return 'room';
+  const p = packed(next, G.pack); if (!p) return 'room';
   G.coins -= cost; G.spent[u.id] = (G.spent[u.id] || 0) + cost; G.owned = G.me.gear = next; G.pack = p; const fresh = refresh(); if (u.heal) G.hp = Math.min(G.P.maxHp, G.hp + u.heal); return fresh;
 }
-function sell(id) { G.coins += Math.floor(G.spent[id] / 2); delete G.spent[id]; const next = { ...G.owned }; delete next[id]; G.owned = G.me.gear = next; G.pack = packed(next) ?? {}; if (UPGRADE[id].active) G.charge = 0; refresh(); }
+function sell(id) { G.coins += Math.floor(G.spent[id] / 2); delete G.spent[id]; const next = { ...G.owned }; delete next[id]; G.owned = G.me.gear = next; G.pack = packed(next, G.pack) ?? {}; if (UPGRADE[id].active) G.charge = 0; refresh(); }

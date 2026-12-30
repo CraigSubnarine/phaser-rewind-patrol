@@ -16,11 +16,11 @@ const level = () => Math.ceil(G.stage / 5), eraNo = () => Math.floor((G.stage - 
 
 // ---- roadside ----
 // Near things stand in rows by the kerb; big buildings sit farther back; now and then an arch spans the road.
-let sideNo = 0, nextSide = 0, nextBig = 0, nextArch = 900;
+let sideNo = 0, propNo = 0, nextSide = 0, nextBig = 0, nextArch = 900;
 function growSide(from) {
-  while (nextSide <= G.scroll) { const k = land.side[sideNo++ % land.side.length], y = from + (G.scroll - nextSide); for (const s of [-1, 1]) G.props.push({ kind: k === 'pots' && s > 0 ? 'cypress' : k, x: 300 + s * (k === 'cypress' ? 412 : 378), y }); nextSide += 190; }
-  while (nextBig <= G.scroll) { const s = sideNo % 2 ? 1 : -1, y = from + (G.scroll - nextBig); G.props.push({ kind: pick(land.big), x: 300 + s * rand(640, 760), y }); G.props.push({ kind: land.tree, x: 300 - s * rand(600, 900), y: y - 90 }); nextBig += 330; }
-  while (nextArch <= G.scroll) { if (E.id === 'rome') G.props.push({ kind: 'arch', x: 300, y: from + (G.scroll - nextArch) }); nextArch += 3600; }
+  while (nextSide <= G.scroll) { const k = land.side[sideNo++ % land.side.length], y = from + (G.scroll - nextSide); for (const s of [-1, 1]) G.props.push({ id: propNo++, kind: k === 'pots' && s > 0 ? 'cypress' : k, x: 300 + s * (k === 'cypress' ? 412 : 378), y }); nextSide += 190; }
+  while (nextBig <= G.scroll) { const s = sideNo % 2 ? 1 : -1, y = from + (G.scroll - nextBig); G.props.push({ id: propNo++, kind: pick(land.big), x: 300 + s * rand(640, 760), y }); G.props.push({ id: propNo++, kind: land.tree, x: 300 - s * rand(600, 900), y: y - 90 }); nextBig += 330; }
+  while (nextArch <= G.scroll) { if (E.id === 'rome') G.props.push({ id: propNo++, kind: 'arch', x: 300, y: from + (G.scroll - nextArch) }); nextArch += 3600; }
 }
 function firstSide() { G.props = []; G.scroll = 0; nextSide = nextBig = -3300; nextArch = 700; growSide(-2300); for (const p of G.props) p.y = Math.min(p.y, 1200); }
 

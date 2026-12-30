@@ -1,5 +1,5 @@
 // Plays the rebuild (next/) in a headless browser. A bot dodges, shops at random and plays on; any page error fails.
-//   node tools/playtest-next.js [rules|worlds|long|screens]      (NODE_PATH must reach playwright; SHOTS=dir saves pictures)
+//   node tools/playtest-next.js [rules|worlds|scenery|long|screens]      (NODE_PATH must reach playwright; SHOTS=dir saves pictures)
 const { chromium } = require('playwright'), path = require('path');
 const ROOT = path.join(__dirname, '..'), part = process.argv[2], bad = [];
 const ok = (c, s) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${s}`); if (!c) bad.push(s); };
@@ -58,6 +58,18 @@ function bot({ diff, until, god, from }) {
       ok(!res.quiet.length, `${id}: all ${res.attacks.length} boss attacks do something${res.quiet.length ? ', but not ' + res.quiet : ''}`); ok(!res.noArt.length, `${id}: every shot and item has a picture ${[...new Set(res.noArt)]}`); ok(!res.idle.length, `${id}: gear works (soldiers beaten in 8 s: bare ${res.bare}; ${res.gear.join(', ')}) ${res.idle}`);
     }
     await p.close();
+  }
+  if (!part || part === 'scenery') { // roadside pieces must slide past smoothly: no flicker, spin or sudden change of light
+    const p = await open(1280, 720), r = await p.evaluate(() => {
+      screen = 'pause'; const c = document.createElement('canvas'), bad = []; let n = 0; c.width = c.height = 300; const g = c.getContext('2d', { willReadFrequently: true });
+      // Draws one piece in the middle of a small picture, leaning as it would at (x, y) on the road.
+      const pic = (kind, x, y, py = y) => { const at = (X, Y, z = 0) => { const s = 1500 / (1500 - z), Yy = Y - py + y; return { x: 150 + (X - 300) * s * 0.8 - (x - 300) * 0.8, y: 150 + (Yy - 450) * s * 0.8 - (y - 450) * 0.8, s: s * 0.8 }; }, q = { kind, x, y: py, id: 7 }; g.fillStyle = '#808080'; g.fillRect(0, 0, 300, 300); TOPS.shade(g, q, at); TOPS.draw(g, q, at, null, 1000); return g.getImageData(0, 0, 300, 300).data; };
+      const diff = (a, b) => { let t = 0; for (let i = 0; i < a.length; i += 16) t += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); return t; };
+      for (const e of OPEN) { if (view.world !== e.id) view.enter(e.id); const w = WORLDS[e.id]; for (const kind of new Set([...w.side, ...w.big, w.tree])) for (const x of [-190, 790]) {
+        n++; const still = pic(kind, x, 300, 300); if ([301, 302, 303, 347.3, 911.7].some(py => diff(still, pic(kind, x, 300, py)) > 400)) bad.push(`${e.id} ${kind} changes as it moves`);
+        const d = []; let was = null; for (let y = -150; y < 1050; y += 3) { const now = pic(kind, x, y); if (was) d.push(diff(was, now)); was = now; } const mid = [...d].sort((a, b) => a - b)[d.length >> 1]; if (Math.max(...d) > Math.max(mid * 5, 9000)) bad.push(`${e.id} ${kind} jumps`);
+      } } return { n, bad }; });
+    ok(!r.bad.length, `scenery slides past smoothly (${r.n} pieces checked) ${r.bad.join(', ')}`); await p.close();
   }
   if (!part || part === 'long') {
     const p = await open(390, 844), all = []; for (let i = 0; i < 3; i++) { const r = await p.evaluate(bot, { diff: 'normal', until: 50, god: true }); all.push(...r.boss); ok(!r.stuck && r.stage === 50 && r.boss.length === 10, `whole run with no damage taken: ${r.mins} min, bosses ${r.boss} s, power ${r.power}`); }

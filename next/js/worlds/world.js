@@ -1,7 +1,8 @@
 // Every timeline is one entry in WORLDS: its road, scenery, army, bosses, shots, light and tune. Names, stages and boss
 // attacks still come from ../../js/data.js. Rome's pieces live in people.js, bosses.js, rome.js and top.js.
 //   road(g, tw, th, half)  the ground from above, tw x th units, repeating top to bottom, road `half` x 2 wide in the middle
-//   side, big              what stands by the road in rows, and what stands farther back; tops: how to draw them (see top.js)
+//   side, big              what stands by the road in rows, and what stands farther back; tops: how to draw them (see top.js).
+//                          Vary them by p.id, never by p.y: that changes as the road scrolls, so they'd flicker
 //   army { G, S, H, C }    soldiers (g, step 0..1, act 0|1), facing down the screen, head at (0, 0), shoulders 60 across
 //   bosses { key: fn }     (g, { t, wind, hurt, p }), body about 150 across
 //   shots { name: fn }     pointing up, the part that hurts at (0, 0)

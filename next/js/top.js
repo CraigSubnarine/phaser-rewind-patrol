@@ -8,8 +8,8 @@ const TOPS = (() => {
   // A round shaft from height a to height b, shaded across and fluted.
   function drum(g, at, x, y, a, b, r0, r1, col) {
     const p = at(x, y, a), q = at(x, y, b), dx = q.x - p.x, dy = q.y - p.y, l = Math.hypot(dx, dy); if (l < 1) return;
-    const nx = -dy / l, ny = dx / l, R0 = r0 * p.s, R1 = r1 * q.s, f = g.createLinearGradient(p.x + nx * R0, p.y + ny * R0, p.x - nx * R0, p.y - ny * R0), lit = nx + ny < 0;
-    [[0, lit ? 0.35 : -0.5], [0.35, lit ? 0.1 : -0.2], [0.7, lit ? -0.25 : 0.15], [1, lit ? -0.55 : 0.35]].forEach(([k, v]) => f.addColorStop(k, tone(col, v)));
+    const nx = -dy / l, ny = dx / l, R0 = r0 * p.s, R1 = r1 * q.s, f = g.createLinearGradient(p.x + nx * R0, p.y + ny * R0, p.x - nx * R0, p.y - ny * R0), lit = (1 - (nx + ny) / 1.42) / 2; // 0 to 1, eased so the light never flips as you walk past
+    [[0, lerp(-0.5, 0.35, lit)], [0.35, lerp(-0.2, 0.1, lit)], [0.7, lerp(0.15, -0.25, lit)], [1, lerp(0.35, -0.55, lit)]].forEach(([k, v]) => f.addColorStop(k, tone(col, v)));
     g.fillStyle = f; g.strokeStyle = tone(col, -0.8); g.lineWidth = 1.6; g.beginPath(); g.moveTo(p.x + nx * R0, p.y + ny * R0); g.lineTo(q.x + nx * R1, q.y + ny * R1); g.lineTo(q.x - nx * R1, q.y - ny * R1); g.lineTo(p.x - nx * R0, p.y - ny * R0); g.closePath(); g.stroke(); g.fill();
     g.strokeStyle = tone(col, -0.45); g.lineWidth = 1; g.globalAlpha = 0.6; for (const k of [-0.6, -0.2, 0.2, 0.6]) { g.beginPath(); g.moveTo(p.x + nx * R0 * k, p.y + ny * R0 * k); g.lineTo(q.x + nx * R1 * k, q.y + ny * R1 * k); g.stroke(); } g.globalAlpha = 1;
   }

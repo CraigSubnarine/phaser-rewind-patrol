@@ -54,7 +54,7 @@ const float = (s, x, y, col = '#fff') => G.floats.push({ s, x, y, col, age: 0 })
 function startStage(n) {
   G.lanes = [];
   G.stage = n; if (E.id !== G.route[eraNo()]) goTo(G.route[eraNo()]); refresh(); const s = (n - 1) % STAGES_PER_ERA + 1, boss = s % 5 === 0; G.boss = null;
-  hud();
+  hud(); saveRun();
   const go = () => (boss ? spawnBoss(s === STAGES_PER_ERA) : spawnWave(s));
   if ((n - 1) % 5) { banner(`WAVE ${n}`, 1100); if (boss) { sound.play('boss', E.id); after(1300, go); } else after(700, go); return; }
   sound.play('march', E.id);

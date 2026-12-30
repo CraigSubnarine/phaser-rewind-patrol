@@ -5,9 +5,9 @@
 Two versions live here, no build step for either:
 
 - **The new game** (main address): plain HTML and canvas 2D. Its page is `index.html`, everything else is in `next/`. See "The new game" below.
-- **The classic game** (`/classic/`): the Phaser 3 original, with the leaderboards, daily patrol, seeds, saved runs and bonus chases the new one doesn't have yet. Its page is `classic/index.html`, its code is `js/` and `assets/`. The sections about runs, sprites, layout and `tools/playtest.js` describe this one.
+- **The classic game** (`/classic/`): the Phaser 3 original, with the daily patrol, seeds, endless mode and bonus chases the new one doesn't have yet, and its own leaderboards. Its page is `classic/index.html`, its code is `js/` and `assets/`. The sections about runs, sprites, layout and `tools/playtest.js` describe this one.
 
-Google sign-in for the classic game returns to the main address, which passes it on to `/classic/`.
+Google sign-in for both returns to the main address, which passes the classic game's on to `/classic/` (`rewind-signin` in localStorage says who asked).
 
 - **Play:** https://craigsubnarine.github.io/phaser-rewind-patrol/ (classic: https://craigsubnarine.github.io/phaser-rewind-patrol/classic/)
 - **Repo:** https://github.com/CraigSubnarine/phaser-rewind-patrol
@@ -67,8 +67,10 @@ A new version in plain HTML and canvas 2D, no Phaser and no three.js. **All 11 t
 - The backpack keeps things where you put them (`packed`, `placed`, `turnPiece` in `game.js`; dragging, buying by dragging and turning on the card in `ui.js`).
 - `balance.js` retunes the gear and adds caps and a **power limit** that grows every level (`powerLimit`); past it, more damage gear does nothing, and the market says so. `node tools/balance.js` hunts for the strongest build at each level and fails if a boss could fall in under 5 s.
 - `node tools/playtest-next.js [rules|long|screens]`: bot runs, whole runs, and six screen sizes. Run the three parts side by side.
-- `account.js`: the feedback flag (the shared `js/arcade.js`). Reports arrive as game `rewind-patrol`, with the wave, timeline and screen size added. supabase-js is kept in `next/js/vendor`.
-- Not in it yet: bonus chases, seeds, daily patrol, saved runs, sign-in and leaderboards.
+- `account.js`: the feedback flag, Google sign-in and leaderboards (one per difficulty), through the shared `js/arcade.js`. In the database this game is `rewind-patrol`, apart from the classic `phaser-rewind-patrol`. Reports get the wave, timeline and screen size added. supabase-js is kept in `next/js/vendor`.
+- A run is saved on the device at every wave and every change in the market (`saveRun` and `continueRun` in `ui.js`), and cleared when it ends.
+- `node tools/playtest-account.js`: the flag, saved runs, sign-in and leaderboards on four screens, against a stand-in for the database.
+- Not in it yet: bonus chases, seeds, daily patrol, endless mode.
 
 ## Your own sprites
 

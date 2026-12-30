@@ -50,6 +50,15 @@ No build step: the pixel art is drawn from text grids in the code and the sounds
 - **Leaderboards:** yes (2026-11-16), through optional Google sign-in on the Arcade's shared backend (`js/arcade.js`). There's a board per difficulty (`easy`, `normal`, `hard`) and one per day for the **Daily patrol** (`daily-<UTC date>`): today's seed (`DAY261116`) for everyone, always on Normal. Signed in, a run posts its score (with its seed) and the end screen shows your rank. The main menu shows your player name (Change name / Sign out), and your best per difficulty is kept in a cloud save. Guests play as before, and their bests post the first time they sign in.
 - **Co-op / versus:** not yet.
 
+## The rebuild (`next/`, not live yet)
+
+A new version in plain HTML and canvas 2D, no Phaser and no three.js: `next/index.html` (serve the repo, then open `/next/`). Rome only so far; its 10 waves repeat, tougher, up to wave 50 so the backpack can be tried over a whole run.
+
+- `pen.js` the shading, `people.js` and `bosses.js` the characters, `rome.js` the sky, city, road and roadside, `view.js` the tilted road and all drawing, `game.js` the rules, `icons.js`, `sound.js` (with Rome's music), `ui.js`. Rules data still comes from `js/data.js`.
+- `balance.js` retunes the gear and adds caps and a **power limit** that grows every level (`powerLimit`); past it, more damage gear does nothing, and the market says so. `node tools/balance.js` hunts for the strongest build at each level and fails if a boss could fall in under 5 s.
+- `node tools/playtest-next.js [rules|long|screens]`: bot runs, whole runs, and six screen sizes. Run the three parts side by side.
+- Not in it yet: the other 10 timelines, bonus chases, combos with other timelines' gear, seeds, daily patrol, saved runs, sign-in and leaderboards, the feedback flag.
+
 ## Your own sprites
 
 Any built-in sprite can be swapped for your own PNG: put it in `assets/sprites/` with the sprite's name and run `node tools/sprites.js list`. `assets/templates/` has every current sprite at its exact size to draw over, and `assets/templates/SPRITES.md` says what each one is. Full guide: [`assets/README.md`](assets/README.md).

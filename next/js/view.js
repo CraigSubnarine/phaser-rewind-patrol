@@ -76,7 +76,6 @@ const view = (() => {
   // ---- the pictures ----
   const STEPS = 8, step = p => ((Math.round(p * STEPS) % STEPS) + STEPS) % STEPS;
   const soldier = (role, p, act = 0) => sprite(`${role}${act}${step(p)}`, role === 'H' ? 56 : 48, role === 'H' ? 64 : 60, k => SOLDIERS[role](k, step(p) / STEPS, act), role === 'H' ? 84 : 88);
-  const PARTNER = { suit: '#74397f', dark: '#452457', cap: '#5c2c68', trim: '#ffd23b', hair: '#a05a28', skin: '#c89468' };
   function hero(o, look) { const k = o.kick > 0.4 ? 1 : 0, f = step(o.p); return sprite(`v${look ? 'p' : gearKey}${f},${k}`, 46, 62, c => vega(c, { p: f / STEPS, kick: k, gear: look ? {} : o.gear, look, t: f * 0.3 }), 50); }
   let gearKey = '';
   function setGear(owned) { gearKey = ['pilum', 'aquila', 'scutum', 'vest'].map(k => owned[k] || 0).join(''); for (const k of sprites.keys()) if (/^v[0-3]/.test(k)) sprites.delete(k); }
@@ -172,7 +171,7 @@ const view = (() => {
       if (e.hp < e.maxHp && e.maxHp > G.P.dmg) { const c = at(e.x, e.y - HIT[e.role] - 13), w = 42 * c.s, k = Math.max(0, e.hp / e.maxHp); g.fillStyle = 'rgba(20,8,28,.85)'; g.fillRect(c.x - w / 2 - 1, c.y - 1, w + 2, 5); g.fillStyle = k > 0.5 ? '#7ee05a' : '#ff5a4a'; g.fillRect(c.x - w / 2, c.y, w * k, 3); }
     }
     if (G.boss) { const b = G.boss, s = bossPic(b), o = { rot: (b.tilt || 0) * 1.6 }; cast(s, b.x, b.y, { ...o, h: 20 }); lay(s, b.x, b.y, { ...o, tint: b.flashT > 0 ? '#ffffff' : G.frozen ? '#8fd0ff' : null, tintA: 0.4 }); }
-    if (!me.gone) for (const [m, s] of [...G.partners.map(w => [w, hero(w, PARTNER)]), [me, hero(me)]]) {
+    if (!me.gone) for (const [m, s] of [...G.partners.map(w => [w, hero(w, PARTNER_LOOK)]), [me, hero(me)]]) {
       const rot = m.lean * 0.26, own = m === me; cast(s, m.x, m.y, { rot }); const rim = 2.2; for (const [dx, dy] of [[rim, 0], [-rim, 0], [0, rim], [0, -rim]]) lay(s, m.x + dx, m.y + dy, { rot, tint: own ? '#e8ffff' : '#ffe9a8' }); lay(s, m.x, m.y, { rot, a: own && G.t < G.invulnUntil && !G.guard && Math.floor(G.t / 90) % 2 ? 0.45 : 1 });
       if (m.kick > 0.3) { const c = at(m.x + 8 + m.lean * 14, m.y - 54); halo(c.x, c.y, 26 * c.s * m.kick, '#4ff0ff', 1); halo(c.x, c.y, 11 * c.s, '#ffffff', 1); }
       if (own) { circle(me.x, me.y, HIT.vega + 2, '#4ff0ff', 0.9, 2.4); if (G.shield > 0) circle(me.x, me.y, 42, '#4ff0ff', 0.8, 3), circle(me.x, me.y, 42, '#4ff0ff', 0.12); if (G.guard) circle(me.x, me.y, 48, '#ffd23b', 0.95, 5), circle(me.x, me.y, 48, '#ffd23b', 0.16); }

@@ -1,6 +1,6 @@
 // Everyone on the road, seen from straight above, centred on their head at (0, 0). Soldiers and bosses face down the
 // screen, Vega faces up it. `p` is the step of the walk, 0 to 1. A soldier's shoulders are 60 units across, and that
-// circle is what a shot has to hit; for Vega it's only the cap.
+// circle is what a shot has to hit; for Vega it's only the head.
 const SKIN = '#b98058', DARKSKIN = '#94603c', STEEL = '#a4b0c0', GOLD = '#c9963a', BRONZE = '#a5683a', LEATHER = '#5e3b26', WOOD = '#7d5230';
 const HIT = { G: 29, S: 28, H: 37, C: 28, boss: 74, vega: 15 };
 
@@ -111,26 +111,44 @@ function gladiator(g, p, act = 0) {
 }
 const SOLDIERS = { G: legionary, S: sagittarius, H: praetorian, C: gladiator };
 
-// ---- Officer Vega ---- o: p step, kick 0..1, gear, look (the partner's colours), t for the glow
+// ---- Vega ---- a TV detective of about 1987: a loose pastel blazer with the sleeves shoved up, big feathered hair,
+// mirror shades, white trousers. o: p step, kick 0..1, gear, look (the partner's colours), t for the glow
+const LOOK = { coat: '#1fb8b4', fold: '#ff6fb0', shirt: '#fff4e4', legs: '#efe6dc', shoe: '#ffffff', hair: '#7a4620', streak: '#c98a40', skin: '#a8704a', trim: '#4ff0ff' };
+const PARTNER_LOOK = { coat: '#9a5230', fold: '#f2c23a', shirt: '#f2c23a', legs: '#46689c', shoe: '#c8a070', hair: '#1e1418', streak: '#5a3c40', skin: '#6e4630', trim: '#ffd23b', curly: true };
 function vega(g, o = {}) {
-  const p = o.p ?? 0, kick = o.kick ?? 0, own = o.gear ?? {}, c = o.look ?? { suit: '#3567cc', dark: '#213c80', cap: '#2b56b0', trim: '#4ff0ff', hair: '#2e1c24', skin: '#96603e' }, s = Math.sin(p * TAU) * 2;
-  feet(g, p, 10, 14, -1, (x, y) => { slab(g, `M${x - 6},${y + 12} L${x + 6},${y + 12} L${x + 7},${y - 8} L${x + 3},${y - 15} L${x - 3},${y - 15} L${x - 7},${y - 8} Z`, '#e4e0ea', { d: 2 }); line(g, `M${x - 6},${y + 11} L${x + 6},${y + 11}`, '#e84fc0', 2.6); line(g, `M${x - 4},${y - 4} L${x + 4},${y - 4} M${x - 4},${y + 1} L${x + 4},${y + 1}`, c.trim, 1.4); });
-  slab(g, 'M-17,-6 L17,-6 L18,13 L9,18 L-9,18 L-18,13 Z', c.dark, { d: 3 });
+  const p = o.p ?? 0, kick = o.kick ?? 0, own = o.gear ?? {}, c = o.look ?? LOOK, s = Math.sin(p * TAU) * 2;
+  feet(g, p, 10, 14, -1, (x, y) => { slab(g, `M${x - 7},${y + 16} L${x + 7},${y + 16} L${x + 6},${y - 2} L${x - 6},${y - 2} Z`, c.legs, { d: 2 }); slab(g, `M${x - 5},${y} L${x + 5},${y} L${x + 6},${y - 8} L${x + 3},${y - 16} L${x - 3},${y - 16} L${x - 6},${y - 8} Z`, c.shoe, { d: 2 }); line(g, `M${x - 4},${y - 6} L${x + 4},${y - 6}`, '#8a7888', 1.4); });
+  // the tails of the blazer swing as they run
+  slab(g, `M-19,-4 L19,-4 L${21 + s},15 L${9 + s},21 L${1 + s},16 L${-1 + s},16 L${-9 + s},21 L${-21 + s},15 Z`, tone2(c.coat, -0.12), { d: 3 });
   g.save(); g.rotate(s * 0.02);
-  // both arms forward on the pistol
-  const y = -31 + kick * 6;
+  const y = -31 + kick * 6; // both hands forward on the pistol
   slab(g, `M4,${y + 4} L4,${y - 14} L12,${y - 14} L12,${y + 4} Z`, '#c6c2d6', { metal: true }); slab(g, `M3,${y - 13} L13,${y - 13} L12,${y - 19} L4,${y - 19} Z`, '#e84fc0', { d: 1 }); line(g, `M8,${y + 1} L8,${y - 10}`, '#4ff0ff', 2);
-  arm(g, [[-23, -2, 14], [-22, -17, 11], [2, y + 2, 8]], c.suit); arm(g, [[23, -2, 14], [25, -17, 11], [11, y + 5, 8]], c.suit); slab(g, `M-3,${y + 6} L4,${y - 1} L6,${y + 5} L0,${y + 10} Z`, '#e84fc0', { d: 0.8 }); hand(g, 5, y + 3, c.skin); hand(g, 11, y + 5, c.skin);
-  // jacket: yoke, seams, epaulettes
-  slab(g, 'M-24,-9 L-14,-16 L14,-16 L24,-9 L22,10 L12,16 L-12,16 L-22,10 Z', c.suit, { d: 4, on: g => { g.fillStyle = tone(c.suit, -0.25); g.fillRect(-26, 5, 52, 14); } }); line(g, 'M-20,-7 L-9,-12 M20,-7 L9,-12 M-17,-8 L-15,13 M17,-8 L15,13', c.dark, 1.6);
-  for (const k of [-1, 1]) { slab(g, `M${k * 12},-13 L${k * 25},-10 L${k * 28},0 L${k * 24},9 L${k * 13},8 Z`, c.suit, { d: 3 }); slab(g, `M${k * 15},-6 L${k * 25},-4 L${k * 25},3 L${k * 15},2 Z`, c.dark, { d: 1 }); line(g, `M${k * 18},-4.600 L${k * 18},1 M${k * 21.500},-4 L${k * 21.500},1.600`, '#f2c23a', 1.8); }
+  for (const [sx, ex, hx, hy] of [[-22, -22, 3, y + 5], [22, 24, 12, y + 7]]) { // bare forearms out of pushed-up sleeves
+    arm(g, [[ex, -15, 9], [hx, hy, 7]], c.skin); arm(g, [[sx, -1, 17], [ex, -14, 14]], c.coat);
+    const k = Math.atan2(hy + 15, hx - ex); g.save(); g.translate(ex + Math.cos(k) * 4, -15 + Math.sin(k) * 4); g.rotate(k); slab(g, 'M-3,-8 L3,-7 L3,7 L-3,8 Z', c.fold, { d: 1.2 }); g.restore();
+    if (sx < 0) { const wx = lerp(ex, hx, 0.72), wy = lerp(-15, hy, 0.72); g.save(); g.translate(wx, wy); g.rotate(k); slab(g, box(-2.2, -5, 4.4, 10), '#f2c23a', { metal: true, d: 0.8 }); g.restore(); }
+  }
+  hand(g, 5, y + 3, c.skin); hand(g, 11, y + 5, c.skin);
+  // the blazer: big padded shoulders, a crease down the back, wide lapels round a T-shirt
+  slab(g, 'M-29,-6 L-24,-14 L-12,-17 L12,-17 L24,-14 L29,-6 L28,5 L21,12 L11,16 L-11,16 L-21,12 L-28,5 Z', c.coat, { d: 5, on: g => { for (const k of [-1, 1]) { g.fillStyle = tone(c.coat, 0.26); g.beginPath(); g.moveTo(k * 13, -16); g.lineTo(k * 24, -13); g.lineTo(k * 27, -4); g.lineTo(k * 15, -3); g.fill(); g.fillStyle = tone(c.coat, -0.24); g.beginPath(); g.moveTo(k * 26, 2); g.lineTo(k * 15, 4); g.lineTo(k * 12, 15); g.lineTo(k * 22, 12); g.fill(); } } });
+  line(g, 'M-16,-15 L-18,8 M16,-15 L18,8', tone(c.coat, -0.55), 1.5, 0.8);
+  slab(g, 'M-9,-18 L9,-18 L7,-24 L-7,-24 Z', c.shirt, { d: 1.4 }); for (const k of [-1, 1]) slab(g, `M${k * 6},-25 L${k * 14},-20 L${k * 17},-11 L${k * 11},-8 Z`, tone2(c.coat, 0.07), { d: 1.4 });
   packTop(g, own, o.t ?? 0);
   g.restore();
-  // hair, ears, police cap: peak forward, badge, a crown of eight panels
-  slab(g, 'M-12,2 L-13,11 L-7,16 L-2,14 L3,17 L8,14 L13,11 L12,2 Z', c.hair, { d: 2.4 }); for (const k of [-1, 1]) slab(g, `M${k * 13},-3 L${k * 17},-1 L${k * 16},5 L${k * 12},5 Z`, c.skin, { d: 1 });
-  slab(g, 'M-12,-10 L-8,-21 L0,-23 L8,-21 L12,-10 Z', '#15152a', { d: 2, metal: true }); slab(g, ngon(0, 0, 16.4, 12, 0.13, 0.96), c.cap, { d: 4.6 });
-  for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + 0.39; line(g, `M${Math.cos(a) * 3},${Math.sin(a) * 3} L${Math.cos(a) * 14},${Math.sin(a) * 13.4}`, tone(c.cap, -0.5), 1.1, 0.8); } line(g, 'M-10.500,-9 L-4,-13 L4,-13', tone(c.cap, 0.55), 1.6, 0.9); slab(g, ngon(0, 0, 2.2, 6), c.dark, { d: 0.6 });
-  slab(g, 'M-4,-16 L0,-18.500 L4,-16 L3,-11 L0,-9 L-3,-11 Z', '#f2c23a', { metal: true, d: 1 });
+  // just the nose and the front of the shades show past the hair
+  slab(g, 'M-7,-12 L-6,-17 L-2,-18 L0,-21 L2,-18 L6,-17 L7,-12 Z', c.skin, { d: 1 });
+  slab(g, 'M-14,-9 L-12,-16 L-3,-18.500 L3,-18.500 L12,-16 L14,-9 L11,-9 L10,-13 L-10,-13 L-11,-9 Z', '#15121f', { d: 0.5 }); line(g, 'M5,-17.300 L10,-15.900', '#e8ffff', 1.3);
+  const ring = (n, r0, r1, x = 0, v = 0, sy = 1) => 'M' + Array.from({ length: n * 2 }, (_, i) => { const a = i / n * Math.PI + 0.2, r = i % 2 ? r0 : r1; return `${(Math.cos(a) * r + x).toFixed(1)},${(Math.sin(a) * r * sy + v).toFixed(1)}`; }).join(' L') + ' Z';
+  if (c.curly) { // a tight round crop: rings of curls
+    slab(g, ring(15, 15, 17), c.hair, { d: 4 });
+    for (const [r, n] of [[12.500, 13], [8, 9], [3.500, 5]]) for (let i = 0; i < n; i++) { const a = i / n * TAU + r, x = Math.cos(a) * r, v = Math.sin(a) * r; g.strokeStyle = x + v < 2 ? c.streak : tone(c.hair, 0.16); g.lineWidth = 1.3; g.beginPath(); g.arc(x, v, 1.9, a, a + 4.2); g.stroke(); }
+  } else { // big, blow-dried and swept back from a side parting, with a square tail at the neck
+    slab(g, 'M-8,9 L-10,19 L-4,18 L-1,21 L3,18 L9,19 L8,9 Z', tone2(c.hair, -0.08), { d: 2 });
+    slab(g, 'M-3,-16 L-10,-14 L-15,-8 L-17,-1 L-16,6 L-18,10 L-12,12 L-8,15 L0,14 L8,15 L12,12 L18,10 L16,5 L17,-1 L15,-8 L10,-14 L4,-16 Z', c.hair, { d: 4 });
+    // each lock: from the parting, out and back
+    for (const [d, col] of [['M-3,-13 Q-13,-11 -15,1 Q-12,4 -10,1 Q-9,-7 -2,-10 Z', 0.1], ['M-3,-9 Q-11,-4 -13,9 Q-9,11 -7,8 Q-7,0 -2,-5 Z', 0.02], ['M-2,-4 Q-6,3 -6,12 Q-2,13 0,11 Q-1,4 0,-1 Z', 0.12], ['M0,-13 Q11,-13 15,-3 Q14,1 11,0 Q8,-7 0,-9 Z', 0.04], ['M0,-8 Q9,-6 13,5 Q12,9 9,8 Q7,0 0,-4 Z', -0.03], ['M1,-2 Q6,3 7,12 Q4,13 2,11 Q2,5 0,2 Z', 0.06]]) { g.fillStyle = tone2(c.streak, col); g.fill(new Path2D(d)); line(g, d, tone(c.hair, -0.55), 1, 0.8); }
+    line(g, 'M-12,-6 Q-9,-9 -5,-10 M5,-10.500 Q9,-9.500 11,-6', '#ffe6b0', 1.9, 0.85); line(g, 'M-1.500,-14 L-1,0', tone(c.hair, -0.6), 1.5, 0.9);
+  }
 }
 // The backpack, behind the shoulders: the time drive's clock, and the gear you own.
 function packTop(g, own, t) {

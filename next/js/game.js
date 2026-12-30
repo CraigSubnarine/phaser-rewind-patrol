@@ -290,10 +290,16 @@ function turnPiece(id) { // round in place, or as near as it will go
   spots.sort((a, b) => Math.hypot(a[0] - x0, a[1] - y0) - Math.hypot(b[0] - x0, b[1] - y0));
   for (const [x, y] of spots) { const p = placed(id, t.map(c => [c[0] + x, c[1] + y])); if (p) { G.pack = p; return true; } } return false;
 }
-function buy(u) {
+// Where something new would go, turned the way you turned it on its card if there's room for that. Returns the whole pack or null.
+function spotFor(u, turn = 0) {
+  const all = turns(shapeOfGear(u.id)), t = all[turn % all.length], full = Object.values(G.pack).flat();
+  for (let y = 0; y < G.packRows; y++) for (let x = 0; x < BACKPACK.w; x++) { const c = t.map(q => [q[0] + x, q[1] + y]); if (inBag(c) && !overlaps(c, full)) return { ...G.pack, [u.id]: c }; }
+  return packed({ ...G.owned, [u.id]: 1 }, G.pack);
+}
+function buy(u, at) { // at: the pack to end up with, if it was dragged in
   const cost = priceOf(u, G.owned); if (G.coins < cost) return 'coins';
   const next = { ...G.owned, [u.id]: (G.owned[u.id] || 0) + 1 }; if (u.active) for (const o of UPGRADES) if (o.active && o !== u && next[o.id]) { G.coins += Math.floor(G.spent[o.id] / 2); delete next[o.id]; delete G.spent[o.id]; G.charge = 0; }
-  const p = packed(next, G.pack); if (!p) return 'room';
+  const p = at ?? packed(next, G.pack); if (!p) return 'room';
   G.coins -= cost; G.spent[u.id] = (G.spent[u.id] || 0) + cost; G.owned = G.me.gear = next; G.pack = p; const fresh = refresh(); if (u.heal) G.hp = Math.min(G.P.maxHp, G.hp + u.heal); return fresh;
 }
 function sell(id) { G.coins += Math.floor(G.spent[id] / 2); delete G.spent[id]; const next = { ...G.owned }; delete next[id]; G.owned = G.me.gear = next; G.pack = packed(next, G.pack) ?? {}; if (UPGRADE[id].active) G.charge = 0; refresh(); }

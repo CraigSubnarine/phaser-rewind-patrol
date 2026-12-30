@@ -16,10 +16,10 @@ function itemHud() { const a = G.P?.active, el = $('item'); el.hidden = !a; if (
 const roman = n => ['', 'I', 'II', 'III'][n];
 let shop;
 // A little picture of the tiles a piece takes up.
-const tiles = id => { const c = shapeOfGear(id), w = Math.max(...c.map(q => q[0])) + 1; return `<span class="sz"><span class="mini" style="grid-template-columns:repeat(${w},11px)">${c.map(([x, y]) => `<i style="grid-area:${y + 1}/${x + 1}"></i>`).join('')}</span>${c.length} tile${c.length > 1 ? 's' : ''}</span>`; };
-const sizeNote = u => (!u.shape ? '<span class="sz">Item slot, no tiles</span>' : G.owned[u.id] ? '<span class="sz">No more tiles</span>' : tiles(u.id));
+const tiles = (id, turn = 0) => { const all = turns(shapeOfGear(id)), c = all[turn % all.length], w = Math.max(...c.map(q => q[0])) + 1; return `<span class="sz"${all.length > 1 ? ' data-spin title="Turn it"' : ''}><span class="mini" style="grid-template-columns:repeat(${w},11px)">${c.map(([x, y]) => `<i style="grid-area:${y + 1}/${x + 1}"></i>`).join('')}</span>${c.length} tile${c.length > 1 ? 's' : ''}${all.length > 1 ? '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-2-4.500M14.500 1.500v4.300h-4.300"/></svg>' : ''}</span>`; };
+const sizeNote = (u, turn) => (!u.shape ? '<span class="sz">Item slot, no tiles</span>' : G.owned[u.id] ? '<span class="sz">No more tiles</span>' : tiles(u.id, turn));
 const STEP = 'var(--s) + 3px', box2 = (c, x0, y0) => { const has = (x, y) => c.some(q => q[0] === x && q[1] === y); return c.map(([x, y]) => `<i class="t" style="left:calc((${STEP})*${x - x0});top:calc((${STEP})*${y - y0});width:calc(var(--s) + ${has(x + 1, y) ? 4 : 0}px);height:calc(var(--s) + ${has(x, y + 1) ? 4 : 0}px)"></i>`).join(''); };
-function openShop() { G.on = false; G.me.tx = 300; shop = { offers: rollOffers(), sold: new Set(), rolls: 0, heals: 0, note: '' }; show('shop'); drawShop(); }
+function openShop() { G.on = false; G.me.tx = 300; shop = { offers: rollOffers(), sold: new Set(), turn: [0, 0, 0, 0], rolls: 0, heals: 0, note: '' }; show('shop'); drawShop(); }
 function meter(P, next) { const k = P.power / P.limit, n = next && next.power / P.limit; return `<div class="meter" role="img" aria-label="Power ${P.power.toFixed(1)} of ${P.limit.toFixed(1)}"><b style="width:${Math.min(100, k * 100)}%"></b>${n > k ? `<u style="left:${Math.min(100, k * 100)}%;width:${Math.max(0, Math.min(1, n) - Math.min(1, k)) * 100}%"></u>` : ''}</div>`; }
 function drawShop() {
   const P = G.P, coins = Math.floor(G.coins);
@@ -27,7 +27,7 @@ function drawShop() {
   $('cards').innerHTML = shop.offers.map((u, i) => {
     const own = G.owned[u.id] || 0, cost = priceOf(u, G.owned), sold = shop.sold.has(i), next = { ...G.owned, [u.id]: own + 1 }, room = !u.shape || !!packed(next, G.pack), np = u.active ? P : fairStats(next, G.diff.hp, level()).stats, combo = COMBOS.find(c => c.needs.includes(u.id) && c.needs.every(id => next[id]) && !G.combos.includes(c));
     const why = sold ? 'Bought' : own >= u.max ? 'Best tier' : !room ? 'No room' : coins < cost ? 'Too dear' : '', over = np.power > np.limit && np.power > P.power + 0.01;
-    return `<button class="card${u.era ? ' local' : ''}" data-buy="${i}" ${why ? 'disabled' : ''}><img src="${icon(u.id)}" alt=""><span class="nm">${u.name}${u.max > 1 ? ` <em>${roman(sold ? own : Math.min(3, own + 1))}</em>` : ''}</span><span class="ds">${u.desc}</span>${shop.sold.has(i) ? '' : sizeNote(u)}${combo ? `<span class="cb">Combo: ${combo.name}</span>` : over ? '<span class="ov">Over the power limit</span>' : ''}<span class="pr">${why || `<i class="c"></i>${cost}`}</span></button>`;
+    return `<button class="card${u.era ? ' local' : ''}" data-buy="${i}" ${why ? 'disabled' : ''}><img src="${icon(u.id)}" alt="" draggable="false"><span class="nm">${u.name}${u.max > 1 ? ` <em>${roman(sold ? own : Math.min(3, own + 1))}</em>` : ''}</span><span class="ds">${u.desc}</span>${shop.sold.has(i) ? '' : sizeNote(u, shop.turn[i])}${combo ? `<span class="cb">Combo: ${combo.name}</span>` : over ? '<span class="ov">Over the power limit</span>' : ''}<span class="pr">${why || `<i class="c"></i>${cost}`}</span></button>`;
   }).join('');
   const cell = [];
   for (let y = 0; y < G.packRows; y++) for (let x = 0; x < BACKPACK.w; x++) cell.push(`<s style="grid-area:${y + 1}/${x + 1}"></s>`);
@@ -36,19 +36,22 @@ function drawShop() {
   const a = P.active, sel = shop.sel && G.owned[shop.sel] ? UPGRADE[shop.sel] : null; if (!sel) shop.sel = null;
   $('bagItem').innerHTML = a ? `<button class="piece act${shop.sel === a.id ? ' sel' : ''}" data-piece="${a.id}" aria-label="${a.name}"><img src="${icon(a.id)}" alt=""></button>` : '';
   $('bagInfo').className = sel ? 'sel' : '';
-  $('bagInfo').innerHTML = sel ? `<strong>${sel.name}</strong><div class="row">${sel.shape && turns(shapeOfGear(sel.id)).length > 1 ? '<button data-turn>Turn</button> ' : ''}<button data-sell="${sel.id}">Sell for ${Math.floor(G.spent[sel.id] / 2)}</button></div><p>${sel.desc}</p>` : `<strong>${shop.note || 'Your backpack'}</strong><p>${G.combos.length ? 'Combos: ' + G.combos.map(c => c.name).join(', ') : 'Drag a piece to move it. Tap it to turn or sell.'}</p>`;
+  $('bagInfo').innerHTML = sel ? `<strong>${sel.name}</strong><div class="row">${sel.shape && turns(shapeOfGear(sel.id)).length > 1 ? '<button data-turn>Turn</button> ' : ''}<button data-sell="${sel.id}">Sell for ${Math.floor(G.spent[sel.id] / 2)}</button></div><p>${sel.desc}</p>` : `<strong>${shop.note || 'Your backpack'}</strong><p>${G.combos.length ? 'Combos: ' + G.combos.map(c => c.name).join(', ') : 'Drag gear in from the shop. Tap a piece to turn or sell it.'}</p>`;
   $('power').innerHTML = `<span>Power <b>${Math.min(P.power, P.limit).toFixed(1)}</b> / ${P.limit.toFixed(1)}</span>${meter(P)}<small>${P.power > P.limit + 0.01 ? 'The time drive is maxed out. Try armour, health or an item.' : 'The limit rises every level.'}</small>`;
   const roll = 3 + 2 * shop.rolls, heal = 8 + 4 * shop.heals; $('reroll').innerHTML = `New stock <i class="c"></i>${roll}`; $('reroll').disabled = coins < roll;
   $('heal').innerHTML = G.hp >= P.maxHp ? 'Full health' : `Heal 1 <i class="c"></i>${heal}`; $('heal').disabled = G.hp >= P.maxHp || coins < heal; $('shopHp').innerHTML = $('hearts').innerHTML; hud(); itemHud(); $('shopHp').innerHTML = $('hearts').innerHTML;
 }
+const newPlace = u => u.shape && !G.owned[u.id];
+function buyCard(i, at) { const u = shop.offers[i], r = buy(u, at ?? (newPlace(u) ? spotFor(u, shop.turn[i]) : undefined)); if (Array.isArray(r)) { shop.sold.add(i); shop.sel = null; shop.note = r.length ? `Combo! ${r[0].name}` : `${u.name} packed`; sound.jingle(r.length ? [523, 659, 784, 1046] : [659, 880]); } }
+function spin(i) { shop.turn[i]++; sound.beep(760, 50, 0.03, 900); }
 $('shop').addEventListener('click', e => {
   if (justDragged) { justDragged = false; if (e.detail) return; }
   const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
-  if (d.buy) { const u = shop.offers[d.buy], r = buy(u); if (Array.isArray(r)) { shop.sold.add(+d.buy); shop.sel = null; shop.note = r.length ? `Combo! ${r[0].name}` : `${u.name} packed`; sound.jingle(r.length ? [523, 659, 784, 1046] : [659, 880]); } }
+  if (d.buy) { if (e.target.closest('[data-spin]')) spin(+d.buy); else buyCard(+d.buy); }
   else if (d.piece) { shop.sel = shop.sel === d.piece ? null : d.piece; sound.beep(700, 40, 0.03); }
   else if ('turn' in d) turnSel();
   else if (d.sell) { sell(d.sell); shop.sel = null; shop.note = 'Sold'; sound.beep(400, 90, 0.04, 250); }
-  else if (b.id === 'reroll') { G.coins -= 3 + 2 * shop.rolls++; shop.offers = rollOffers(); shop.sold.clear(); sound.beep(600, 80, 0.04, 900); }
+  else if (b.id === 'reroll') { G.coins -= 3 + 2 * shop.rolls++; shop.offers = rollOffers(); shop.sold.clear(); shop.turn = [0, 0, 0, 0]; sound.beep(600, 80, 0.04, 900); }
   else if (b.id === 'heal') { G.coins -= 8 + 4 * shop.heals++; G.hp++; sound.jingle([659, 988]); }
   else if (b.id === 'leave') { show('play'); G.on = true; G.shots = []; startStage(G.stage + 1); return; }
   drawShop();
@@ -56,15 +59,16 @@ $('shop').addEventListener('click', e => {
 
 function turnSel() { if (turnPiece(shop.sel)) sound.beep(760, 50, 0.03, 900); else { shop.note = ''; sound.beep(200, 90, 0.04, 140); } }
 
-// ---- moving things about in the backpack: drag a piece; R (or the Turn button) turns it ----
+// ---- moving things about: drag a piece in the bag, or a card into it (on a phone, by its picture or tiles).
+// R, a right click or a tap with another finger turns what you're holding ----
 let grab = null, justDragged = false;
 const bagStep = () => { const [a, b] = $('bag').querySelectorAll('s'), r = a.getBoundingClientRect(); return { x: r.left, y: r.top, d: b.getBoundingClientRect().left - r.left }; };
 function lightBag(cells, good) { const all = $('bag').querySelectorAll('s'); for (const el of all) el.className = ''; for (const [x, y] of cells) if (x >= 0 && y >= 0 && x < BACKPACK.w && y < G.packRows) all[y * BACKPACK.w + x].className = good ? 'yes' : 'no'; }
 function drawGrab() {
   const b = bagStep(), el = grab.el; if (grab.stale) { el.innerHTML = box2(grab.cells, 0, 0) + el.dataset.top; grab.stale = false; el.style.width = `calc((${STEP}) * ${Math.max(...grab.cells.map(c => c[0])) + 1} - 3px)`; el.style.height = `calc((${STEP}) * ${Math.max(...grab.cells.map(c => c[1])) + 1} - 3px)`; }
-  const left = grab.x - (grab.cx + 0.5) * b.d, top = grab.y - (grab.cy + 0.5) * b.d; el.style.left = left + 'px'; el.style.top = top + 'px';
-  const mw = Math.max(...grab.cells.map(c => c[0])), mh = Math.max(...grab.cells.map(c => c[1])), over = grab.x > b.x - b.d / 2 && grab.y > b.y - b.d / 2 && grab.x < b.x + b.d * (BACKPACK.w + 0.5) && grab.y < b.y + b.d * (G.packRows + 0.5);
-  if (!over) { grab.to = null; return lightBag([]); }
+  const left = grab.x - (grab.cx + 0.5) * b.d, mid = { x: left + (Math.max(...grab.cells.map(c => c[0])) + 1) * b.d / 2, y: grab.y - (grab.cy + 0.5) * b.d + (Math.max(...grab.cells.map(c => c[1])) + 1) * b.d / 2 }, top = grab.y - (grab.cy + 0.5) * b.d; el.style.left = left + 'px'; el.style.top = top + 'px';
+  const mw = Math.max(...grab.cells.map(c => c[0])), mh = Math.max(...grab.cells.map(c => c[1])), over = mid.x > b.x - b.d / 2 && mid.y > b.y - b.d / 2 && mid.x < b.x + b.d * (BACKPACK.w + 0.5) && mid.y < b.y + b.d * (G.packRows + 0.5);
+  $('bag').classList.toggle('in', !!grab.loose && over); if (!over || grab.loose) { grab.to = over ? 'buy' : null; return lightBag([]); }
   const tx = clamp(Math.round((left - b.x) / b.d), 0, BACKPACK.w - 1 - mw), ty = clamp(Math.round((top - b.y) / b.d), 0, G.packRows - 1 - mh); // kept inside the bag
   grab.to = placed(grab.id, grab.cells.map(c => [c[0] + tx, c[1] + ty])); lightBag(grab.cells.map(c => [c[0] + tx, c[1] + ty]), grab.to);
 }
@@ -72,20 +76,31 @@ $('bag').addEventListener('pointerdown', e => {
   justDragged = false; const el = e.target.closest('[data-piece]'); if (!el || e.button || grab) return;
   const id = el.dataset.piece, b = bagStep(), [x0, y0] = corner(G.pack[id]); grab = { id, pid: e.pointerId, sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, from: el, cells: atCorner(G.pack[id]), cx: Math.floor((e.clientX - b.x) / b.d) - x0, cy: Math.floor((e.clientY - b.y) / b.d) - y0 };
 });
+const middle = () => { grab.cx = Math.max(...grab.cells.map(c => c[0])) / 2; grab.cy = Math.max(...grab.cells.map(c => c[1])) / 2 + (grab.lift ? 1.1 : 0); };
+$('cards').addEventListener('pointerdown', e => {
+  justDragged = false; const el = e.target.closest('[data-buy]'); if (!el || el.disabled || e.button || grab) return; if (e.pointerType !== 'mouse' && !e.target.closest('img, .sz')) return; // elsewhere a finger scrolls
+  const i = +el.dataset.buy, u = shop.offers[i], loose = !newPlace(u), all = loose ? [[[0, 0]]] : turns(shapeOfGear(u.id));
+  grab = { id: u.id, card: i, loose, lift: e.pointerType !== 'mouse', pid: e.pointerId, sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, from: el, cells: all[shop.turn[i] % all.length] }; middle();
+});
+function turnGrab() { if (!grab?.el || grab.loose) return; grab.cells = turned({ id: grab.id, at: grab.cells }); if (grab.card !== undefined) shop.turn[grab.card]++; middle(); grab.stale = true; sound.beep(760, 50, 0.03, 900); drawGrab(); }
+addEventListener('pointerdown', e => { if (grab?.el && e.pointerId !== grab.pid) { e.preventDefault(); e.stopPropagation(); turnGrab(); } }, true);
+addEventListener('mousedown', e => { if (e.button === 2) turnGrab(); }); addEventListener('contextmenu', e => { if (screen === 'shop') e.preventDefault(); });
 addEventListener('pointermove', e => {
   if (!grab || e.pointerId !== grab.pid) return; grab.x = e.clientX; grab.y = e.clientY;
-  if (!grab.el) { if (Math.hypot(e.clientX - grab.sx, e.clientY - grab.sy) < 7) return; const el = grab.el = document.createElement('div'); el.className = 'piece in held' + (grab.from.classList.contains('ell') ? ' ell' : ''); el.style.setProperty('--s', bagStep().d - 3 + 'px'); el.dataset.top = grab.from.querySelector('img').outerHTML; grab.stale = true; document.body.append(el); grab.from.classList.add('gone'); sound.beep(620, 30, 0.02); }
+  if (!grab.el) { if (Math.hypot(e.clientX - grab.sx, e.clientY - grab.sy) < 7) return; const el = grab.el = document.createElement('div'); el.className = 'piece in held' + (grab.cells.length === 3 && !grab.cells.every(c => c[0] === grab.cells[0][0]) && !grab.cells.every(c => c[1] === grab.cells[0][1]) ? ' ell' : ''); el.style.setProperty('--s', bagStep().d - 3 + 'px'); el.dataset.top = grab.from.querySelector('img').outerHTML; grab.stale = true; document.body.append(el); grab.from.classList.add('gone'); if (grab.card !== undefined) { const r = $('bag').getBoundingClientRect(), a = document.querySelector('.acts').getBoundingClientRect(); if (r.top < 0 || r.bottom > Math.min(innerHeight, a.left < r.right ? a.top : innerHeight)) $('bag').scrollIntoView({ block: 'center' }); } sound.beep(620, 30, 0.02); }
   drawGrab();
 });
 function letGo(keep) {
-  if (!grab) return; const { el, to } = grab, id = grab.id; grab = null; justDragged = true; setTimeout(() => { justDragged = false; }, 60); // the click that may follow is not a second tap
+  if (!grab) return; const { el, to, card } = grab, id = grab.id; grab = null; $('bag').classList.remove('in');
+  if (card !== undefined && !el) return; // just a tap: the click does the rest
+  justDragged = true; setTimeout(() => { justDragged = false; }, 60); // the click that may follow is not a second tap
   if (!el) { if (keep) { shop.sel = shop.sel === id ? null : id; sound.beep(700, 40, 0.03); drawShop(); } return; } el.remove();
-  if (keep && to) { G.pack = to; shop.sel = id; sound.beep(520, 50, 0.04, 700); } else sound.beep(220, 80, 0.03, 160); drawShop();
+  if (keep && to && card !== undefined) { buyCard(card, to === 'buy' ? undefined : to); drawShop(); } else if (keep && to) { G.pack = to; shop.sel = id; sound.beep(520, 50, 0.04, 700); } else sound.beep(220, 80, 0.03, 160); drawShop();
 }
 addEventListener('pointerup', e => { if (grab?.pid === e.pointerId) letGo(true); }); addEventListener('pointercancel', e => { if (grab?.pid === e.pointerId) letGo(false); });
-addEventListener('keydown', e => { if (screen !== 'shop' || e.key.toLowerCase() !== 'r' || e.ctrlKey || e.metaKey) return; if (grab?.el) { grab.cells = turned({ id: grab.id, at: grab.cells }); grab.cx = grab.cy = 0; grab.stale = true; drawGrab(); } else if (shop.sel && G.pack[shop.sel]) { turnSel(); drawShop(); } });
+addEventListener('keydown', e => { if (screen !== 'shop' || e.key.toLowerCase() !== 'r' || e.ctrlKey || e.metaKey) return; const c = document.activeElement?.closest?.('[data-buy]'); if (grab?.el) turnGrab(); else if (c && newPlace(shop.offers[c.dataset.buy])) { const i = c.dataset.buy; spin(i); drawShop(); document.querySelector(`[data-buy="${i}"]`).focus(); } else if (shop.sel && G.pack[shop.sel]) { turnSel(); drawShop(); } });
 // Pointing at something for sale shows where it would go.
-$('cards').addEventListener('pointerover', e => { const c = e.target.closest('[data-buy]'), u = c && shop.offers[c.dataset.buy]; if (e.pointerType !== 'mouse' || !u?.shape || G.owned[u.id] || c.disabled) return lightBag([]); const p = packed({ ...G.owned, [u.id]: 1 }, G.pack); if (p) lightBag(p[u.id], true); });
+$('cards').addEventListener('pointerover', e => { const c = e.target.closest('[data-buy]'), u = c && shop.offers[c.dataset.buy]; if (e.pointerType !== 'mouse' || !u?.shape || G.owned[u.id] || c.disabled || grab?.el) return lightBag([]); const p = spotFor(u, shop.turn[c.dataset.buy]); if (p) lightBag(p[u.id], true); });
 $('cards').addEventListener('pointerleave', () => lightBag([]));
 
 function endRun(won) {

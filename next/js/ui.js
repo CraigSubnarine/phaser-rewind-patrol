@@ -19,7 +19,7 @@ let shop;
 const tiles = (id, turn = 0) => { const all = turns(shapeOfGear(id)), c = all[turn % all.length], w = Math.max(...c.map(q => q[0])) + 1; return `<span class="sz"${all.length > 1 ? ' data-spin title="Turn it"' : ''}><span class="mini" style="grid-template-columns:repeat(${w},11px)">${c.map(([x, y]) => `<i style="grid-area:${y + 1}/${x + 1}"></i>`).join('')}</span>${c.length} tile${c.length > 1 ? 's' : ''}${all.length > 1 ? '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-2-4.500M14.500 1.500v4.300h-4.300"/></svg>' : ''}</span>`; };
 const sizeNote = (u, turn) => (!u.shape ? '<span class="sz">Item slot, no tiles</span>' : G.owned[u.id] ? '<span class="sz">No more tiles</span>' : tiles(u.id, turn));
 const STEP = 'var(--s) + 3px', box2 = (c, x0, y0) => { const has = (x, y) => c.some(q => q[0] === x && q[1] === y); return c.map(([x, y]) => `<i class="t" style="left:calc((${STEP})*${x - x0});top:calc((${STEP})*${y - y0});width:calc(var(--s) + ${has(x + 1, y) ? 4 : 0}px);height:calc(var(--s) + ${has(x, y + 1) ? 4 : 0}px)"></i>`).join(''); };
-function openShop() { G.on = false; G.me.tx = 300; shop = { offers: rollOffers(), sold: new Set(), turn: [0, 0, 0, 0], rolls: 0, heals: 0, note: '' }; show('shop'); drawShop(); }
+function openShop() { $('shopName').textContent = land.market; G.on = false; G.me.tx = 300; shop = { offers: rollOffers(), sold: new Set(), turn: [0, 0, 0, 0], rolls: 0, heals: 0, note: '' }; show('shop'); drawShop(); }
 function meter(P, next) { const k = P.power / P.limit, n = next && next.power / P.limit; return `<div class="meter" role="img" aria-label="Power ${P.power.toFixed(1)} of ${P.limit.toFixed(1)}"><b style="width:${Math.min(100, k * 100)}%"></b>${n > k ? `<u style="left:${Math.min(100, k * 100)}%;width:${Math.max(0, Math.min(1, n) - Math.min(1, k)) * 100}%"></u>` : ''}</div>`; }
 function drawShop() {
   const P = G.P, coins = Math.floor(G.coins);
@@ -105,15 +105,17 @@ $('cards').addEventListener('pointerleave', () => lightBag([]));
 
 function endRun(won) {
   G.on = false; G.over = true; G.banner = G.say = null; const best = store.get('best.' + G.diffId, 0), fresh = G.score > best; if (fresh) store.set('best.' + G.diffId, G.score); sound.play(null); sound.jingle(won ? [523, 659, 784, 1046, 1318] : [392, 330, 262, 196]);
-  $('endTitle').textContent = won ? 'Rome is safe!' : 'Lost in time'; $('endStats').innerHTML = `<li><b>${G.score.toLocaleString()}</b>${fresh ? 'New best score' : `Score (best ${best.toLocaleString()})`}</li><li><b>${G.stage}</b>Wave reached</li><li><b>${G.kills}</b>Soldiers beaten</li>`; show('end');
+  $('endTitle').textContent = won ? 'Home in 1986!' : 'Lost in time'; $('endStats').innerHTML = `<li><b>${G.score.toLocaleString()}</b>${fresh ? 'New best score' : `Score (best ${best.toLocaleString()})`}</li><li><b>${G.stage}</b>Wave reached</li><li><b>${G.kills}</b>Soldiers beaten</li>`; show('end');
 }
-const begin = () => { sound.start(); document.activeElement?.blur(); show('play'); newRun(diff); itemHud(); bossHud(); };
-function menu() { G.on = false; G.me = null; Object.assign(G, { foes: [], shots: [], bolts: [], picks: [], marks: [], boss: null, banner: null, say: null, timers: [], streakTo: 0, over: false }); bossHud(); sound.play(null); show('menu'); }
+const begin = () => { sound.start(); document.activeElement?.blur(); show('play'); newRun(diff, startIn); itemHud(); bossHud(); };
+function menu() { G.on = false; G.me = null; G.lanes = []; G.bulls = []; goTo('rome'); Object.assign(G, { foes: [], shots: [], bolts: [], picks: [], marks: [], boss: null, banner: null, say: null, timers: [], streakTo: 0, over: false }); bossHud(); sound.play(null); show('menu'); }
 const pause = () => { if (screen === 'play' && !G.over) { show('pause'); sound.hush(true); } };
 const resume = () => { sound.hush(false); show('play'); };
 $('start').onclick = begin; $('again').onclick = begin; $('toMenu').onclick = menu; $('quit').onclick = () => { sound.hush(false); menu(); }; $('resume').onclick = resume; $('pauseBtn').onclick = pause;
 $('item').onclick = e => { e.preventDefault(); useItem(); };
 for (const el of document.querySelectorAll('[name=diff]')) { el.checked = el.value === diff; el.onchange = () => { diff = el.value; store.set('diff', diff); }; }
+let startIn = store.get('from', ''); $('from').innerHTML = [{ id: '', name: 'Surprise me' }, ...OPEN].map(e => `<label><input type="radio" name="from" value="${e.id}">${e.name.replace('The ', '')}</label>`).join('');
+for (const el of document.querySelectorAll('[name=from]')) { el.checked = el.value === startIn; el.onchange = () => { startIn = el.value; store.set('from', startIn); }; }
 for (const [id, get, set] of [['sound', () => sound.on, v => sound.setOn(v)], ['music', () => sound.music, v => sound.setMusic(v)]]) for (const el of document.querySelectorAll(`[data-set=${id}]`)) { set(store.get(id, true)); el.checked = get(); el.onchange = () => { set(el.checked); store.set(id, el.checked); for (const o of document.querySelectorAll(`[data-set=${id}]`)) o.checked = el.checked; }; }
 
 // ---- controls: drag anywhere on a phone (Vega moves as far as your finger does, a bit more), or the mouse, or keys ----

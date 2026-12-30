@@ -1,6 +1,6 @@
-// Sounds: made here with the Web Audio API, plus a few recorded hits (Kenney, CC0). And Rome's music.
+// Sounds: made here with the Web Audio API, plus a few recorded hits (Kenney, CC0). And the music.
 const sound = (() => {
-  let ac, master, tune, noise, on = true, music = true, playing = null; const buf = {}, last = {};
+  let ac, master, tune, noise, on = true, music = true, playing = null; const buf = {}, last = {}; let i = 0;
   function start() {
     if (ac) return void ac.resume();
     try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
@@ -15,21 +15,18 @@ const sound = (() => {
   const beep = (f, ms = 60, vol = 0.05, to = 0) => { if (ac) note(f, ac.currentTime, ms / 1000, vol, 'square', master, to); };
   const boom = (ms = 120, vol = 0.1) => { if (ac) { hiss(ac.currentTime, ms / 1000, vol * 2, 500, master, 'lowpass'); note(130, ac.currentTime, ms / 1000, vol, 'sine', master, 40); } };
   const jingle = notes => { if (ac) notes.forEach((f, i) => note(f, ac.currentTime + i * 0.09, 0.22, 0.07, 'triangle')); };
-  // Rome marches: D minor with a raised fourth, war drums, horns, and a synth bass from 1986.
-  const hz = n => 440 * 2 ** ((n - 69) / 12), BASS = [38, 38, 50, 38, 38, 50, 38, 45, 34, 34, 46, 34, 36, 36, 48, 43], HORN = [62, 0, 0, 65, 69, 0, 68, 0, 70, 0, 69, 65, 64, 0, 0, 0, 62, 0, 0, 65, 69, 0, 74, 0, 72, 0, 70, 0, 69, 0, 0, 0], FAST = [74, 77, 81, 77, 80, 77, 74, 77, 70, 74, 77, 74, 72, 76, 79, 76];
-  function play(kind) { // 'march', 'boss' or null
-    if (!ac || kind === playing) { playing = kind; return; }
-    playing = kind;
-  }
-  let at = 0, i = 0;
+  // Each timeline has its own tune (WORLDS[id].tune): a bass line, a lead, a fast part for later on, and a synth from 1986.
+  const hz = n => 440 * 2 ** ((n - 69) / 12); let T = WORLDS.rome.tune;
+  function play(kind, world) { if (world && WORLDS[world].tune !== T) { T = WORLDS[world].tune; i = 0; } playing = kind; } // 'march', 'boss' or null
+  let at = 0;
   setInterval(() => {
     if (!ac || !playing || !music || !on || ac.state !== 'running') { at = 0; return; }
-    const boss = playing === 'boss', beat = 60 / (boss ? 138 : 112) / 2; if (at < ac.currentTime) at = ac.currentTime + 0.05;
+    const boss = playing === 'boss', beat = 60 / (T.bpm * (boss ? 1.22 : 1)) / 2; if (at < ac.currentTime) at = ac.currentTime + 0.05;
     while (at < ac.currentTime + 0.3) {
-      const s = i % 64, b = BASS[(s >> 1) % 16]; note(hz(b), at, beat * 0.9, 0.16, 'sawtooth', tune, 0, 620);
-      if (s % 4 === 0) { note(95, at, 0.2, 0.42, 'sine', tune, 38); hiss(at, 0.05, 0.12, 900, tune); } if (s % 8 === 4 || boss && s % 8 === 7) hiss(at, 0.14, 0.24, 1700, tune); if (s % 2 || boss) hiss(at, 0.03, 0.05, 7000, tune, 'highpass'); if (s % 16 > 13) note(150 - (s % 2) * 30, at, 0.14, 0.24, 'sine', tune, 70);
-      const h = HORN[(s >> 1) % 32]; if (h && s % 2 === 0 && (boss || i % 128 >= 32)) { note(hz(h), at, beat * 2.6, 0.075, 'sawtooth', tune, 0, 1500); note(hz(h - 12), at, beat * 2.6, 0.06, 'sawtooth', tune, 0, 900); }
-      if (boss || i % 128 >= 64) note(hz(FAST[s % 16] ), at, beat * 0.7, 0.028, 'square', tune, 0, 2600);
+      const s = i % 64, b = T.bass[(s >> 1) % 16]; note(hz(b), at, beat * 0.9, 0.16, 'sawtooth', tune, 0, 620);
+      if (T.gallop ? s % 8 !== 2 && s % 2 === 0 : s % 4 === 0) { note(95, at, 0.2, 0.42, 'sine', tune, 38); hiss(at, 0.05, 0.12, 900, tune); } if (s % 8 === 4 || boss && s % 8 === 7) hiss(at, 0.14, 0.24, 1700, tune); if (s % 2 || boss) hiss(at, 0.03, 0.05, 7000, tune, 'highpass'); if (s % 16 > 13) note(150 - (s % 2) * 30, at, 0.14, 0.24, 'sine', tune, 70);
+      const h = T.lead[(s >> 1) % 32]; if (h && s % 2 === 0 && (boss || i % 128 >= 32)) { note(hz(h), at, beat * 2.6, T.voice === 'sawtooth' ? 0.075 : 0.12, T.voice, tune, 0, 1500); note(hz(h - 12), at, beat * 2.6, 0.06, T.under ?? 'sawtooth', tune, 0, 900); }
+      if (boss || i % 128 >= 64) note(hz(T.fast[s % 16] ), at, beat * 0.7, 0.028, 'square', tune, 0, 2600);
       at += beat; i++;
     }
   }, 90);

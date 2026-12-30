@@ -1,11 +1,11 @@
 // Plays the rebuild (next/) in a headless browser. A bot dodges, shops at random and plays on; any page error fails.
-//   node tools/playtest-next.js [rules|long|screens]      (NODE_PATH must reach playwright; SHOTS=dir saves pictures)
+//   node tools/playtest-next.js [rules|worlds|long|screens]      (NODE_PATH must reach playwright; SHOTS=dir saves pictures)
 const { chromium } = require('playwright'), path = require('path');
 const ROOT = path.join(__dirname, '..'), part = process.argv[2], bad = [];
 const ok = (c, s) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${s}`); if (!c) bad.push(s); };
 // Runs in the page: plays waves fast, with no drawing, until the run ends or `until` waves are done.
-function bot({ diff, until, god }) {
-  newRun(diff); show('play'); const log = { boss: [], power: [], coins: [], bought: 0 }; let start = 0, was = null, ticks = 0; const real = setTimeout; window.setTimeout = f => { f(); return 0; };
+function bot({ diff, until, god, from }) {
+  newRun(diff, from); show('play'); const log = { boss: [], power: [], coins: [], bought: 0 }; let start = 0, was = null, ticks = 0; const real = setTimeout; window.setTimeout = f => { f(); return 0; };
   while (ticks++ < 60 * 60 * 40) {
     if (screen === 'end') break;
     if (screen === 'shop') {
@@ -35,6 +35,29 @@ function bot({ diff, until, god }) {
     for (const [w, h] of [[390, 844], [1280, 720]]) { const p = await open(w, h);
     for (const [diff, n] of [['easy', 1], ['normal', 3], ['hard', 1]]) for (let i = 0; i < n; i++) { const r = await p.evaluate(bot, { diff, until: 10 }); ok(!r.stuck && (r.over || r.stage >= 10), `${w}x${h} ${diff}: reached wave ${r.stage}${r.over ? ' and fell' : ''}, ${r.lost} hits, ${r.mins} min, bosses ${r.boss} s, coins at shop ${r.coins}`); }
     await p.close(); }
+  }
+  if (!part || part === 'worlds') { // each timeline: its first ten waves, every boss attack, every piece of its gear, every picture
+    const p = await open(1280, 720), ids = await p.evaluate(() => OPEN.map(e => e.id)); console.log('     timelines: ' + ids.join(', '));
+    ok(await p.evaluate(() => { for (let i = 0; i < 300; i++) { const r = route(i % 2 ? pick(OPEN).id : ''); if (r.length !== 5 || r.some((id, k) => id === r[k - 1])) return false; } return true; }), 'every route has 5 timelines and never the same one twice in a row');
+    for (const id of ids) {
+      const r = await p.evaluate(bot, { diff: 'normal', until: 10, god: true, from: id }); ok(!r.stuck && r.stage === 10 && r.boss.length === 2, `${id}: ten waves, bosses lasted ${r.boss.join(' and ')} s`);
+      const res = await p.evaluate(id => {
+        const out = { attacks: [], quiet: [], noArt: [], gear: [], idle: [] }, blank = document.createElement('canvas').getContext('2d');
+        for (const u of UPGRADES.filter(u => !u.era || u.era === id)) { if (!ICONS[u.id]) out.noArt.push('icon ' + u.id); }
+        for (const [k, main] of [['mid', false], ['boss', true]]) for (const name of new Set(ERA[id][k].phases.flat())) {
+          newRun('normal', id); show('play'); G.timers = []; startStage(main ? 10 : 5); G.foes = []; G.invulnUntil = 1e12; for (let i = 0; i < 400 && !G.boss?.ready; i++) { step(1 / 60); G.foes = []; }
+          const b = G.boss; if (!b) throw Error('no boss came: ' + name); b.phase = b.cfg.phases.length - 1; G.shots = []; G.marks = []; G.lanes = []; b.next = 1e12; b.a = 1; const hp = b.hp; const [n, arg] = name.split(':'), sp = 1; G.foes = []; bossAttack(b, n, arg, sp); let seen = 0, hits = 0; const kinds = new Set();
+          for (let i = 0; i < 260; i++) { G.invulnUntil = 1e12; G.bolts = []; step(1 / 60); seen = Math.max(seen, G.shots.length + G.marks.length + G.lanes.length + G.foes.length + (b.dash ? 1 : 0)); G.shots.forEach(s => kinds.add(s.kind)); if (i % 40 === 20) view.draw(G, 1 / 60); }
+          out.attacks.push(name); if (!seen) out.quiet.push(name); for (const s of kinds) if (!view.known(s)) out.noArt.push('shot ' + s);
+        }
+        const hurtBy = own => { newRun('normal', id); show('play'); G.owned = own; refresh(); G.me.gear = G.owned; G.timers = []; startStage(2); G.shots = []; for (let i = 0; i < 500; i++) { G.invulnUntil = 1e12; G.charge = 999; if (i === 200 && G.P.active) useItem(); step(1 / 60); if (i % 50 === 0) view.draw(G, 1 / 60); } return G.kills; };
+        const seeded = s => () => (s = s * 16807 % 2147483647) / 2147483647, was = Math.random; const run = own => { Math.random = seeded(5); const k = hurtBy(own); Math.random = was; return k; }; const bare = run({});
+        for (const u of UPGRADES.filter(u => u.era === id)) { const k = run({ [u.id]: u.max }); out.gear.push(`${u.id} ${k}`); if (u.active && k <= bare && u.active.effect !== 'invuln') out.idle.push(u.id); }
+        out.bare = bare; menu(); return out;
+      }, id);
+      ok(!res.quiet.length, `${id}: all ${res.attacks.length} boss attacks do something${res.quiet.length ? ', but not ' + res.quiet : ''}`); ok(!res.noArt.length, `${id}: every shot and item has a picture ${[...new Set(res.noArt)]}`); ok(!res.idle.length, `${id}: gear works (soldiers beaten in 8 s: bare ${res.bare}; ${res.gear.join(', ')}) ${res.idle}`);
+    }
+    await p.close();
   }
   if (!part || part === 'long') {
     const p = await open(390, 844), all = []; for (let i = 0; i < 3; i++) { const r = await p.evaluate(bot, { diff: 'normal', until: 50, god: true }); all.push(...r.boss); ok(!r.stuck && r.stage === 50 && r.boss.length === 10, `whole run with no damage taken: ${r.mins} min, bosses ${r.boss} s, power ${r.power}`); }

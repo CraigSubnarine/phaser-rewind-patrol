@@ -109,6 +109,12 @@ function gladiator(g, p, act = 0) {
   chin(g, 13, BRONZE); slab(g, ngon(0, 0, 21, 14, 0.1, 0.94), BRONZE, { metal: true, d: 3, wear: 23 }); line(g, ngon(0, 0, 18, 14, 0.1, 0.94), GOLD, 1.8); slab(g, ngon(0, -1, 13, 10, 0.2), '#b57a44', { metal: true, d: 3 }); // wide-brimmed helmet
   crest(g, 0, -20, 0, 11, 4.6, '#2f7fa8', 7);
 }
+// A bull from above, galloping up the screen.
+function bullTop(g, p) {
+  const s = Math.sin(p * TAU) * 6, c = '#5c3826'; for (const [x, y, k] of [[-13, -14, 1], [13, -14, -1], [-13, 24, -1], [13, 24, 1]]) slab(g, box(x - 4, y - 8 + s * k, 8, 16), tone2(c, -0.1), { d: 1.4 });
+  slab(g, 'M-15,-20 L15,-20 L20,-4 L16,14 L18,30 L9,40 L-9,40 L-18,30 L-16,14 L-20,-4 Z', c, { d: 5, on: g => { g.fillStyle = '#e8dcc8'; g.beginPath(); g.moveTo(-6, 0); g.lineTo(9, -6); g.lineTo(14, 10); g.lineTo(2, 20); g.fill(); } }); line(g, `M0,40 L${s},54`, c, 3.4);
+  slab(g, 'M-9,-22 L9,-22 L8,-42 L4,-49 L-4,-49 L-8,-42 Z', tone2(c, 0.05), { d: 2.4 }); for (const k of [-1, 1]) slab(g, `M${k * 7},-34 L${k * 18},-33 L${k * 27},-41 L${k * 26},-52 L${k * 20},-42 L${k * 8},-41 Z`, '#eadfc4', { d: 1.6 });
+}
 const SOLDIERS = { G: legionary, S: sagittarius, H: praetorian, C: gladiator };
 
 // ---- Vega ---- a TV detective of about 1987: a loose pastel blazer with the sleeves shoved up, big feathered hair,
@@ -152,6 +158,9 @@ function vega(g, o = {}) {
 }
 // The backpack, behind the shoulders: the time drive's clock, and the gear you own.
 function packTop(g, own, t) {
+  if (own.longbow) { slab(g, 'M-34,30 L-26,22 L-12,17 L12,17 L26,22 L34,30 L31,32 L24,26 L11,21 L-11,21 L-24,26 L-31,32 Z', '#8a5228', { d: 1.2 }); line(g, 'M-32,31 L32,31', '#f4ead0', 1.1); }
+  if (own.cannon) { slab(g, 'M14,12 L24,12 L25,36 L13,36 Z', '#3a3f4c', { metal: true, d: 2 }); slab(g, 'M12,8 L26,8 L25,13 L13,13 Z', GOLD, { metal: true, d: 1 }); }
+  if (own.dynamite) for (const x of [-26, -21]) { slab(g, box(x, 16, 5, 16), '#c8303c', { d: 1 }); line(g, `M${x + 2.5},16 q-3,-4 1,-8`, '#e8d8b0', 1.3); }
   if (own.pilum) for (let i = 0; i < own.pilum; i++) { g.save(); g.translate(0, 25 + i * 4); g.rotate(-0.2 + i * 0.16); slab(g, box(-32, -1.6, 58, 3.2), WOOD, { d: 0.8 }); slab(g, 'M26,-3.600 L38,0 L26,3.600 Z', '#b9c4d4', { metal: true }); g.restore(); }
   slab(g, 'M-15,13 L15,13 L16,33 L11,38 L-11,38 L-16,33 Z', '#6d3a78', { d: 4 }); for (const x of [-9, 9]) slab(g, box(x - 2.5, 13, 5, 23), '#3b1d45', { d: 1 });
   if (own.vest) for (const k of [-1, 1]) slab(g, `M${k * 15},16 L${k * 21},18 L${k * 21},31 L${k * 15},33 Z`, '#4a5560', { d: 1.6 });

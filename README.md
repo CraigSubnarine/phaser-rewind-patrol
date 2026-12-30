@@ -52,8 +52,10 @@ No build step: the pixel art is drawn from text grids in the code and the sounds
 
 ## The rebuild (`next/`, not live yet)
 
-A new version in plain HTML and canvas 2D, no Phaser and no three.js: `next/index.html` (serve the repo, then open `/next/`). Rome only so far; its 10 waves repeat, tougher, up to wave 50 so the backpack can be tried over a whole run.
+A new version in plain HTML and canvas 2D, no Phaser and no three.js: `next/index.html` (serve the repo, then open `/next/`). Rebuilt so far: **Rome, England, the Caribbean and the Wild West**. A run visits 5 timelines; until enough are rebuilt, some come round again. The menu can start a run in any of them.
 
+- `next/js/worlds/`: one file per timeline. `world.js` explains what each one brings (road, roadside scenery, army, two bosses, shots, light, market, tune) and holds the shared drawing helpers. To add a timeline, copy the shape of `england.js`, load it in `next/index.html`, and draw its gear in `icons.js`.
+- `tools/playtest-next.js worlds` plays ten waves of every timeline and checks every boss attack, picture and piece of gear.
 - Play is seen from **straight above, at one scale**, so what you see is what gets hit: `HIT` in `people.js` holds the circles (Vega's is the ring drawn on the head; an enemy shot hurts at its ringed tip). The title screen keeps the road running up to the city.
 - `pen.js` the shading (`slab` for flat, hard-edged planes; keep tubes and soft shine off people), `people.js` and `bosses.js` the characters from above, `top.js` the scenery from above, which leans outwards as it gets taller, `rome.js` the road and the title screen's city, `view.js` all drawing, `game.js` the rules, `icons.js`, `sound.js` (with Rome's music), `ui.js`. Rules data still comes from `js/data.js`.
 - The road is 600 units wide on a phone held upright and up to 1,120 on wide screens (`half` in `view.js`, `setHalf` in `game.js`). The same soldiers come, more spread out, and Vega walks a little faster.

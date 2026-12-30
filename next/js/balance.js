@@ -27,6 +27,12 @@ gear('scavenger', 'Enemies drop coins 40% more often (70%, then twice as often w
 gear('nitro', 'Active, charges with 25 kills: for 5 s, fire and move twice as fast.');
 gear('blaster', '+60% damage, but fire 10% slower, per tier.', p => { p.dmg += 0.6; p.rate -= 0.1; });
 gear('deflector', 'A shield that blocks 1 hit and recharges in 8 s (7 s, then 6 s with tiers).', (p, l) => { if (l === 1) p.shieldMax += 1; p.shieldRecharge = 9000 - 1000 * l; });
+gear('ricochet', 'Shots bounce back off the kerbs and the top of the screen, once more per tier.');
+gear('dynamite', 'Enemies you take down blow up, hurting the ones nearby (but those don\'t blow up too). Bigger blasts with tiers.', (p, l) => { p.dynamite = 55 + 20 * l; });
+gear('broadside', 'Active, charges with 30 kills: fire 12 exploding cannonballs in a wide fan.');
+gear('remote', 'Active, charges with 60 kills: fast-forward past the current wave. Not on bosses.');
+combo('chainreaction', 'Dynamite blasts are 40% bigger.', p => { p.dynamite *= 1.4; });
+combo('fullbroadside', 'Broadside fires 18 cannonballs.', p => { p.broadside = 18; });
 combo('volley', 'Longbow arrows come more often.', p => { p.longbowEvery = Math.max(2, p.longbowEvery - 1); });
 combo('battery', 'Cannonballs deal 50% more damage to bosses.', p => { p.cannonBossMult = 1.5; });
 combo('xmarks', 'Coins worth +25% more, pulled in from far away.', p => { p.coinMult += 0.25; p.magnet = CAPS.magnet; });

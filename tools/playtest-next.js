@@ -1,5 +1,5 @@
 // Plays the rebuild (next/) in a headless browser. A bot dodges, shops at random and plays on; any page error fails.
-//   node tools/playtest-next.js [rules|worlds|scenery|long|screens]      (NODE_PATH must reach playwright; SHOTS=dir saves pictures)
+//   node tools/playtest-next.js [rules|worlds|gear|scenery|long|screens]      (NODE_PATH must reach playwright; SHOTS=dir saves pictures)
 const { chromium } = require('playwright'), path = require('path');
 const ROOT = path.join(__dirname, '..'), part = process.argv[2], bad = [];
 const ok = (c, s) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${s}`); if (!c) bad.push(s); };
@@ -36,8 +36,8 @@ function bot({ diff, until, god, from }) {
     for (const [diff, n] of [['easy', 1], ['normal', 3], ['hard', 1]]) for (let i = 0; i < n; i++) { const r = await p.evaluate(bot, { diff, until: 10 }); ok(!r.stuck && (r.over || r.stage >= 10), `${w}x${h} ${diff}: reached wave ${r.stage}${r.over ? ' and fell' : ''}, ${r.lost} hits, ${r.mins} min, bosses ${r.boss} s, coins at shop ${r.coins}`); }
     await p.close(); }
   }
-  if (!part || part === 'worlds') { // each timeline: its first ten waves, every boss attack, every piece of its gear, every picture
-    const p = await open(1280, 720), ids = await p.evaluate(() => OPEN.map(e => e.id)); console.log('     timelines: ' + ids.join(', '));
+  if (!part || part === 'worlds') { // (all of them, or a few: worlds japan mars) each timeline: its first ten waves, every boss attack, every piece of its gear, every picture
+    const p = await open(1280, 720), ids = (await p.evaluate(() => OPEN.map(e => e.id))).filter(id => !process.argv[3] || process.argv.includes(id)); console.log('     timelines: ' + ids.join(', '));
     ok(await p.evaluate(() => { for (let i = 0; i < 300; i++) { const r = route(i % 2 ? pick(OPEN).id : ''); if (r.length !== 5 || r.some((id, k) => id === r[k - 1])) return false; } return true; }), 'every route has 5 timelines and never the same one twice in a row');
     for (const id of ids) {
       const r = await p.evaluate(bot, { diff: 'normal', until: 10, god: true, from: id }); ok(!r.stuck && r.stage === 10 && r.boss.length === 2, `${id}: ten waves, bosses lasted ${r.boss.join(' and ')} s`);
@@ -52,12 +52,29 @@ function bot({ diff, until, god, from }) {
         }
         const hurtBy = own => { newRun('normal', id); show('play'); G.owned = own; refresh(); G.me.gear = G.owned; G.timers = []; startStage(2); G.shots = []; for (let i = 0; i < 500; i++) { G.invulnUntil = 1e12; G.charge = 999; if (i === 200 && G.P.active) useItem(); step(1 / 60); if (i % 50 === 0) view.draw(G, 1 / 60); } return G.kills; };
         const seeded = s => () => (s = s * 16807 % 2147483647) / 2147483647, was = Math.random; const run = own => { Math.random = seeded(5); const k = hurtBy(own); Math.random = was; return k; }; const bare = run({});
-        for (const u of UPGRADES.filter(u => u.era === id)) { const k = run({ [u.id]: u.max }); out.gear.push(`${u.id} ${k}`); if (u.active && k <= bare && u.active.effect !== 'invuln') out.idle.push(u.id); }
+        for (const u of UPGRADES.filter(u => u.era === id)) { const k = run({ [u.id]: u.max }); out.gear.push(`${u.id} ${k}`); if (u.active && k <= bare && !['invuln', 'emp'].includes(u.active.effect)) out.idle.push(u.id); }
         out.bare = bare; menu(); return out;
       }, id);
       ok(!res.quiet.length, `${id}: all ${res.attacks.length} boss attacks do something${res.quiet.length ? ', but not ' + res.quiet : ''}`); ok(!res.noArt.length, `${id}: every shot and item has a picture ${[...new Set(res.noArt)]}`); ok(!res.idle.length, `${id}: gear works (soldiers beaten in 8 s: bare ${res.bare}; ${res.gear.join(', ')}) ${res.idle}`);
     }
     await p.close();
+  }
+  if (!part || part === 'gear') { // gear that works by itself, burning, healing, homing, and what each special item does to a boss
+    const p = await open(1280, 720), r = await p.evaluate(() => {
+      const out = [], say = (c, s) => out.push([!!c, s]), rnd = Math.random;
+      const boss = (own, t = 8, o = {}) => { Math.random = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(9); newRun('normal', 'rome'); show('play'); G.timers = []; startStage(5); G.foes = []; for (let i = 0; i < 400 && !G.boss?.ready; i++) { G.invulnUntil = 1e12; step(1 / 60); } G.owned = own; refresh(); G.me.gear = own; const b = G.boss; b.maxHp = b.hp = 5000; b.next = 1e12; b.dash = null; G.bolts = []; for (let i = 0; i < t * 60; i++) { G.invulnUntil = 1e12; G.shots = G.shots.filter(s => s.mine); b.x = G.me.x = G.me.tx = 300; b.a = 1; b.jumpAt = 1e12; if (o.noGun) G.nextFire = 1e12; if (o.use && i === 5) { G.charge = 999; useItem(); } step(1 / 60); if (i % 30 === 0) view.draw(G, 1 / 60); } Math.random = rnd; return b.maxHp - b.hp; };
+      const gun = boss({}), quiet = boss({}, 8, { noGun: true }); say(gun > 15 && quiet === 0, `plain pistol does ${gun.toFixed(0)} to a boss in 8 s, and nothing when it's off`);
+      for (const id of ['cannon', 'shuriken', 'axes', 'boomerang', 'drone', 'molotov', 'drill', 'torpedo']) { const d = id === 'cannon' ? boss({ cannon: 1 }) - gun : boss({ [id]: 1 }, 8, { noGun: true }); say(id === 'shuriken' ? d === 0 : d > 3 && d < gun * 2.4, `${id} alone does ${d.toFixed(0)}${id === 'shuriken' ? ' from afar (it needs to touch)' : ''}`); }
+      for (const id of ['fire', 'smart', 'cyberarm', 'blaster']) { const d = boss({ [id]: 1 }); say(d > gun * (id === 'smart' ? 0.95 : 1.05), `${id}: ${d.toFixed(0)} against ${gun.toFixed(0)} without`); }
+      for (const u of UPGRADES.filter(u => u.active && u.era)) { const d = boss({ [u.id]: 1 }, 5, { use: true, noGun: true }) / 5000; if (u.id === 'broadside') { say(d > 0, `broadside does ${d * 5000 | 0} to a boss`); continue; } say(u.active.effect === 'invuln' || u.active.effect === 'nitro' ? d === 0 : d > 0.03 && d < 0.17, `${u.id} takes ${(d * 100).toFixed(0)}% of a boss`); }
+      const set = own => { newRun('normal', 'rome'); show('play'); G.timers = []; startStage(1); G.foes = []; G.left = 9; G.owned = own; refresh(); };
+      set({ shuriken: 1 }); foe(G.me.x + G.P.orbitRadius, G.me.y - 10, 'H', { mode: 'still' }); const h = G.foes[0].hp; for (let i = 0; i < 240; i++) { G.invulnUntil = 1e12; G.nextFire = 1e12; step(1 / 60); } say(!G.foes.length || G.foes[0].hp < h, 'shuriken cut a soldier who comes close');
+      set({ shuriken: 1 }); { const [x, y] = starAt(0); G.shots = [{ x, y, kind: 'pilum', vx: 0, vy: 0 }, { x, y, kind: 'pilum', vx: 0, vy: 0 }]; G.nextShot = 1e12; step(1 / 60); say(G.shots.length === 1 && G.starOff[0] > G.t, 'a star knocks away one shot, then needs a moment'); }
+      set({ hearth: 2 }); G.hp = 1; levelCleared(); say(G.hp === 1 + G.P.regen && G.P.regen > 0, `hearth heals ${G.P.regen} after a level`);
+      set({ axes: 1 }); for (let i = 0; i < 900; i++) { G.invulnUntil = 1e12; step(1 / 60); } say(G.bolts.length < 30, 'nothing thrown is left flying for ever');
+      for (const c of Object.values(COMBOS ?? {})) { set(Object.fromEntries(c.needs.map(k => [k, 1]))); for (let i = 0; i < 90; i++) { G.invulnUntil = 1e12; step(1 / 60); } if (!Number.isFinite(G.P.power + G.P.scale)) say(false, c.id + ' breaks the sums'); }
+      return out; });
+    for (const [c, s] of r) ok(c, s); await p.close();
   }
   if (!part || part === 'scenery') { // roadside pieces must slide past smoothly: no flicker, spin or sudden change of light
     const p = await open(1280, 720), r = await p.evaluate(() => {

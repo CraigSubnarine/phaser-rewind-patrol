@@ -25,6 +25,7 @@
   #menu { justify-content: space-between; pointer-events: none; } #menu > * { pointer-events: auto; }
   #menu h1 { margin-top: 5vh; font-size: min(17vw, 11vh, 104px); text-align: center; color: var(--gold); -webkit-text-stroke: .16em var(--ink); paint-order: stroke fill; line-height: .92; } #menu h1 span { display: block; color: var(--cream); font-size: .8em; }
   .col { width: min(100%, 380px); display: grid; gap: 10px; }
+  .pickera { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 4px 4px 16px; background: var(--ink); border-radius: 16px; font-weight: 600; } .pickera select { flex: 1; min-width: 0; min-height: 46px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--cream); color: var(--ink); font: inherit; cursor: pointer; }
   .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; border: 0; margin: 0; padding: 4px; background: var(--ink); border-radius: 16px; } .seg label { position: relative; display: grid; place-items: center; min-height: 46px; border-radius: 12px; font-weight: 600; cursor: pointer; } .seg input { position: absolute; opacity: 0; } .seg label:has(:checked) { background: var(--cream); color: var(--ink); }
   .tog { display: flex; gap: 8px; } .tog label { flex: 1; min-height: 46px; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--ink); border-radius: 14px; font-weight: 600; cursor: pointer; } .tog input { width: 20px; height: 20px; accent-color: var(--gold); }
   .hint { margin: 0; text-align: center; background: rgb(28 16 36 / .82); border-radius: 12px; padding: 8px 12px; }
@@ -65,7 +66,7 @@
   <div class="col">
     <p class="hint">Drag anywhere to move, or use the mouse or arrow keys. Vega fires automatically.</p>
     <fieldset class="seg" aria-label="Difficulty"><label><input type="radio" name="diff" value="easy">Easy</label><label><input type="radio" name="diff" value="normal">Normal</label><label><input type="radio" name="diff" value="hard">Hard</label></fieldset>
-    <fieldset class="seg wrap" id="from" aria-label="Start in"></fieldset>
+    <label class="pickera">Start in <select id="from"></select></label>
     <button class="go" id="start">Start patrol</button>
     <div class="tog"><label><input type="checkbox" data-set="music">Music</label><label><input type="checkbox" data-set="sound">Sound</label></div>
   </div>
@@ -80,6 +81,6 @@
 <section class="screen" id="pause" hidden><h2>Paused</h2><div class="col"><button class="go" id="resume">Keep going</button><div class="tog"><label><input type="checkbox" data-set="music">Music</label><label><input type="checkbox" data-set="sound">Sound</label></div><button id="quit">Leave this run</button></div></section>
 <section class="screen" id="end" hidden><h2 id="endTitle"></h2><ul id="endStats"></ul><div class="col"><button class="go" id="again">Try again</button><button id="toMenu">Menu</button></div></section>
 <script src="../js/data.js"></script>
-<script src="js/pen.js"></script><script src="js/balance.js"></script><script src="js/people.js"></script><script src="js/bosses.js"></script><script src="js/rome.js"></script><script src="js/top.js"></script><script src="js/worlds/world.js"></script><script src="js/worlds/england.js"></script><script src="js/worlds/caribbean.js"></script><script src="js/worlds/west.js"></script><script src="js/icons.js"></script><script src="js/view.js"></script><script src="js/sound.js"></script><script src="js/game.js"></script><script src="js/ui.js"></script>
+<script src="js/pen.js"></script><script src="js/balance.js"></script><script src="js/people.js"></script><script src="js/bosses.js"></script><script src="js/rome.js"></script><script src="js/top.js"></script><script src="js/worlds/world.js"></script><script src="js/worlds/england.js"></script><script src="js/worlds/caribbean.js"></script><script src="js/worlds/west.js"></script><script src="js/worlds/japan.js"></script><script src="js/worlds/norse.js"></script><script src="js/worlds/stone.js"></script><script src="js/worlds/chrome.js"></script><script src="js/worlds/waste.js"></script><script src="js/worlds/mars.js"></script><script src="js/worlds/star.js"></script><script src="js/icons.js"></script><script src="js/view.js"></script><script src="js/sound.js"></script><script src="js/game.js"></script><script src="js/gadgets.js"></script><script src="js/ui.js"></script>
 </body>
 </html>

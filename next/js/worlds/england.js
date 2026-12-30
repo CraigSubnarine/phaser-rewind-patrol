@@ -106,13 +106,13 @@
 
   WORLDS.england = {
     army: { G: knight, S: longbowman, H: maceknight, C: pikeman }, bosses: { siege, grimhelm }, tops,
-    lob: 'bolt', aim: 'arrow', heavy: 'bolt', shard: 'pebble', hand: [-28, 50], market: "Village market", yell: ['HEAVE!', 'FOR THE KING!'], mote: '#fff0b0', banner: '#b03038',
+    lob: 'quarrel', aim: 'arrow', heavy: 'quarrel', shard: 'pebble', hand: [-28, 50], market: "Village market", yell: ['HEAVE!', 'FOR THE KING!'], mote: '#fff0b0', banner: '#b03038',
     side: ['fence', 'oak', 'lantern', 'hedge', 'heraldry', 'fence', 'hay', 'oak', 'hedge', 'well'], big: ['cottage', 'oak', 'keep', 'cottage'], tree: 'oak',
     calm: 'rgba(206,226,196,.07)', light: ['rgba(255,236,170,.15)', 'rgba(255,220,160,.05)', 'rgba(50,40,90,.12)'],
     slam: (g, x, w, end) => { g.fillStyle = 'rgba(210,225,255,.8)'; g.fillRect(x - w / 2, -20, w, end); },
     tune: { bpm: 104, under: 'triangle', voice: 'square', bass: [38, 45, 38, 45, 36, 43, 36, 43, 38, 45, 38, 45, 41, 36, 38, 38], lead: [62, 0, 65, 64, 62, 0, 69, 0, 67, 65, 64, 60, 62, 0, 0, 0, 69, 0, 72, 71, 69, 0, 67, 65, 64, 0, 60, 0, 62, 0, 0, 0], fast: [74, 69, 74, 77, 76, 72, 67, 72, 74, 69, 74, 77, 79, 77, 76, 72] },
     shots: {
-      bolt: k => { k.translate(0, 15); line(k, 'M0,18 L0,-8', INK, 7); line(k, 'M0,18 L0,-8', '#8a5c34', 4.4); part(k, 'M0,-28 L6,-11 L0,-6 L-6,-11 Z', '#ffd0dc', { metal: true, line: 2 }); part(k, 'M-7,19 L-2,10 L2,10 L7,19 L2,17 L-2,17 Z', '#ff4f8a', { line: 1.6 }); },
+      quarrel: k => { k.translate(0, 15); line(k, 'M0,18 L0,-8', INK, 7); line(k, 'M0,18 L0,-8', '#8a5c34', 4.4); part(k, 'M0,-28 L6,-11 L0,-6 L-6,-11 Z', '#ffd0dc', { metal: true, line: 2 }); part(k, 'M-7,19 L-2,10 L2,10 L7,19 L2,17 L-2,17 Z', '#ff4f8a', { line: 1.6 }); },
       boulder: k => { part(k, lump(seeded(5), 0, 0, 19, 9), '#a8a0a8', { line: 3 }); line(k, 'M-9,-5 L-1,1 L-4,10 M5,-10 L9,-2', '#4c4450', 2); line(k, oval(0, 0, 20, 20), '#ff7a9a', 1.6, 0.8); },
       pebble: k => { part(k, lump(seeded(7), 0, 0, 10, 7), '#c8bcc0', { line: 2.4 }); line(k, oval(0, 0, 10.5, 10.5), '#ff6a94', 2); },
     },

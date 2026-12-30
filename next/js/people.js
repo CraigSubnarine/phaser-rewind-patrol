@@ -161,6 +161,10 @@ function packTop(g, own, t) {
   if (own.longbow) { slab(g, 'M-34,30 L-26,22 L-12,17 L12,17 L26,22 L34,30 L31,32 L24,26 L11,21 L-11,21 L-24,26 L-31,32 Z', '#8a5228', { d: 1.2 }); line(g, 'M-32,31 L32,31', '#f4ead0', 1.1); }
   if (own.cannon) { slab(g, 'M14,12 L24,12 L25,36 L13,36 Z', '#3a3f4c', { metal: true, d: 2 }); slab(g, 'M12,8 L26,8 L25,13 L13,13 Z', GOLD, { metal: true, d: 1 }); }
   if (own.dynamite) for (const x of [-26, -21]) { slab(g, box(x, 16, 5, 16), '#c8303c', { d: 1 }); line(g, `M${x + 2.5},16 q-3,-4 1,-8`, '#e8d8b0', 1.3); }
+  if (own.jetpack) for (const k of [-1, 1]) { glow(g, k * 21, 41, 12, '#6ab8ff', 0.8 + 0.2 * Math.sin(t * 20)); slab(g, box(k * 21 - 5, 12, 10, 24), '#e0e2ec', { metal: true, d: 2 }); slab(g, box(k * 21 - 5, 18, 10, 4), '#e08a34', { d: 0.8 }); }
+  if (own.o2tank) for (const k of [-1, 1]) slab(g, `M${k * 11 - 4},14 L${k * 11 + 4},14 L${k * 11 + 4},40 L${k * 11},44 L${k * 11 - 4},40 Z`, k < 0 ? '#f0f0f4' : '#6ab8e0', { metal: true, d: 1.6 });
+  if (own.torpedo) { slab(g, 'M-30,12 L-22,12 L-22,34 L-30,34 Z', '#d0d6ec', { metal: true, d: 1.6 }); slab(g, 'M-30,12 L-26,4 L-22,12 Z', '#c83a4e', { d: 1 }); }
+  if (own.axes) for (const k of [-1, 1]) { line(g, `M${k * 4},40 L${k * 24},14`, INK, 4.4); line(g, `M${k * 4},40 L${k * 24},14`, '#a87848', 2.6); slab(g, `M${k * 19},15 L${k * 25},8 L${k * 33},14 L${k * 29},24 L${k * 23},20 Z`, '#c4d0de', { metal: true, d: 1.2 }); }
   if (own.pilum) for (let i = 0; i < own.pilum; i++) { g.save(); g.translate(0, 25 + i * 4); g.rotate(-0.2 + i * 0.16); slab(g, box(-32, -1.6, 58, 3.2), WOOD, { d: 0.8 }); slab(g, 'M26,-3.600 L38,0 L26,3.600 Z', '#b9c4d4', { metal: true }); g.restore(); }
   slab(g, 'M-15,13 L15,13 L16,33 L11,38 L-11,38 L-16,33 Z', '#6d3a78', { d: 4 }); for (const x of [-9, 9]) slab(g, box(x - 2.5, 13, 5, 23), '#3b1d45', { d: 1 });
   if (own.vest) for (const k of [-1, 1]) slab(g, `M${k * 15},16 L${k * 21},18 L${k * 21},31 L${k * 15},33 Z`, '#4a5560', { d: 1.6 });

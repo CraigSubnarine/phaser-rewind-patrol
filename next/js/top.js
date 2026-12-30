@@ -14,10 +14,10 @@ const TOPS = (() => {
     g.strokeStyle = tone(col, -0.45); g.lineWidth = 1; g.globalAlpha = 0.6; for (const k of [-0.6, -0.2, 0.2, 0.6]) { g.beginPath(); g.moveTo(p.x + nx * R0 * k, p.y + ny * R0 * k); g.lineTo(q.x + nx * R1 * k, q.y + ny * R1 * k); g.stroke(); } g.globalAlpha = 1;
   }
   const M = '#dccbb4';
-  const slabPic = (key, half, col, extra) => pic(key, half + 6, g => { slab(g, box(-half, -half, half * 2, half * 2), col, { d: 4, wear: half }); extra?.(g); });
+  const slabPic = (key, half, col, extra) => pic(key, half + 6, g => { slab(g, box(-half, -half, half * 2, half * 2), col, { d: 4, wear: half }); if (typeof extra === 'string') line(g, extra, tone(col, -0.5), 2.4); else extra?.(g); });
   function leaves(key, r, col, n) { return pic(key, r + 6, g => { const R = seeded(r + n); slab(g, ngon(0, 0, r, n, R() * 3).replace(/L/g, 'L'), col, { d: r * 0.24 }); for (let i = 0; i < r * 2.6; i++) { const a = R() * TAU, q = Math.sqrt(R()) * r * 0.92, x = Math.cos(a) * q, y = Math.sin(a) * q; g.fillStyle = tone(col, x + y < R() * r - r * 0.4 ? 0.12 + R() * 0.3 : -0.1 - R() * 0.35); g.beginPath(); g.moveTo(x, y - 3.4); g.lineTo(x + 2.6, y); g.lineTo(x, y + 3.4); g.lineTo(x - 2.6, y); g.fill(); } }); }
   // A box building: the walls facing the middle of the screen show, then the roof. art(g, w, h) paints a wall.
-  function block(g, at, x, y, hw, hd, a, b, wall, tex) {
+  function block(g, at, x, y, hw, hd, a, b, wall, tex = { n: () => 1, cells: [] }) {
     const P = z => [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([u, v]) => at(x + u, y + v, z)), lo = P(a), hi = P(b);
     [[0, 1], [1, 2], [2, 3], [3, 0]].forEach(([i, j], n) => {
       const area = (lo[j].x - lo[i].x) * (hi[i].y - lo[i].y) - (lo[j].y - lo[i].y) * (hi[i].x - lo[i].x); if (area <= 0) return; // turned away

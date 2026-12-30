@@ -31,11 +31,11 @@ function route(from) {
   while (out.length < TIMELINES) for (const e of mix(OPEN)) if (out.length < TIMELINES && out.at(-1) !== e.id && (out.length >= OPEN.length || !out.includes(e.id))) out.push(e.id);
   return out;
 }
-function goTo(id) { E = ERA[id]; land = WORLDS[id]; view.enter(id); firstSide(); G.picks = []; }
+function goTo(id) { G.hole = null; E = ERA[id]; land = WORLDS[id]; view.enter(id); firstSide(); G.picks = []; }
 function newRun(diff, from) {
   Object.assign(G, { diff: DIFFICULTY[diff], diffId: diff, t: 0, foes: [], shots: [], bolts: [], picks: [], fx: [], floats: [], marks: [], fallen: [], partners: [], timers: [], boss: null, on: true, over: false,
     owned: {}, combos: [], pack: {}, packRows: BACKPACK.rows, spent: {}, score: 0, coins: 0, stage: 1, volleys: 0, nextFire: 0, invulnUntil: 0, shieldAt: 0, charge: 0, frozenUntil: 0, guardUntil: 0, clearNow: false,
-    lanes: [], bulls: [], nextCannon: 0, route: route(from), waveOn: false, left: 0, nextCharge: 0, nextShot: 0, vacuum: false, kills: 0, lost: 0, banner: null, say: null, P: null });
+    lanes: [], bulls: [], ready: {}, starOff: [], hole: null, drone: null, nitroUntil: 0, nextCannon: 0, route: route(from), waveOn: false, left: 0, nextCharge: 0, nextShot: 0, vacuum: false, kills: 0, lost: 0, banner: null, say: null, P: null });
   refresh(); G.hp = G.P.maxHp; G.shield = 0;
   G.me = { x: 300, y: 790, tx: 300, ty: 790, lean: 0, kick: 0, p: 0, gear: G.owned };
   startStage(1);
@@ -77,13 +77,13 @@ function foe(x, y, role, o) { const hp = soldierHp(level()) * ROLES[role].hp, e 
 
 // ---- shooting ----
 function dmgNow() { const P = G.P; return P.dmg * P.scale * (G.hp >= P.maxHp ? 1 + P.fullHpDmg : 1) * (G.hp === 1 ? 1 + P.lowHpDmg : 1); }
-const fireDelay = () => BASE_STATS.fireDelay / Math.min(CAPS.rate, G.P.rate + G.P.berserk * (G.P.maxHp - G.hp));
+const fireDelay = () => BASE_STATS.fireDelay / Math.min(CAPS.rate, G.P.rate + G.P.berserk * (G.P.maxHp - G.hp)) / (G.t < G.nitroUntil ? 2 : 1);
 function bolt(x, y, a, dmg, o = {}) { const v = o.arrow ? 980 : 860; G.bolts.push({ x, y, vx: Math.sin(a) * v, vy: -Math.cos(a) * v, dmg, pierce: G.P.pierce, bounce: G.P.bounce, hit: new Set(), ...o }); }
 function ball(a, dmg, o = {}) { const m = G.me; G.bolts.push({ x: m.x, y: m.y - 40, vx: Math.sin(a) * 460, vy: -Math.cos(a) * 460, dmg, pierce: 0, bounce: G.P.cannonBounce, hit: new Set(), kind: 'myball', blast: G.P.cannonRadius, ...o }); }
 // A blast hurts everyone it reaches. boss: how much more (or less) a boss feels it.
-function blast(x, y, r, dmg, boss = 1) {
+function blast(x, y, r, dmg, boss = 1, burns = false) {
   ring(x, y, 4, r * 1.7, '#ffb040', 380); sparks(x, y, 10, 14, '#ff9a3a'); for (let i = 0; i < 5; i++) puff(x + rand(-r, r) * 0.4, y + rand(-r, r) * 0.4, 16, '#8a7468'); sound.boom(170, 0.08);
-  for (const e of [...G.foes]) if (Math.hypot(e.x - x, e.y - y) < r + HIT[e.role] * 0.6) hurtFoe(e, dmg);
+  for (const e of [...G.foes]) if (Math.hypot(e.x - x, e.y - y) < r + HIT[e.role] * 0.6) { hurtFoe(e, dmg); if (burns) ignite(e, burnDps()); }
   const b = G.boss; if (b?.ready && Math.hypot(b.x - x, b.y - y) < r + HIT.boss) hurtFoe(b, dmg * boss);
 }
 function fire() {
@@ -103,6 +103,7 @@ function hurtFoe(e, d, b) {
   if (boss) d *= P.bossDmg;
   if (Math.random() < P.crit) { crit = true; d *= boss && P.bossCritMult ? P.bossCritMult : P.critMult; float('CRIT', e.x, e.y - 20, '#ffd23b'); }
   e.hp -= d; e.hitT = 70;
+  if (b && P.burn) ignite(e, burnDps());
   if (b) sparks(b.x, b.y, 10, 4, crit ? '#ffd23b' : '#8ff6ff');
   if (boss) { e.flashT = 60; G.charge2 = (G.charge2 || 0) + 0.1; if (G.charge2 >= 1) { G.charge2 = 0; charge(1); } sound.sample('boss', 0.35, 1, 0.14); if (e.hp <= 0) bossDown(); }
   else if (e.hp <= 0) killFoe(e, true); else { e.push = 9; sound.beep(620, 25, 0.02); }
@@ -117,7 +118,7 @@ function killFoe(e, mine) {
   G.fallen.push({ x: e.x, y: e.y, z: 2, vx: rand(-90, 90), vy: -rand(120, 230), vz: rand(230, 340), rot: 0, spin: rand(-7, 7), a: 1, age: 0, sh: view.soldier(e.role, e.step, 0) }); // knocked back, dissolving into time
   sparks(e.x, e.y, 60, 9, pick(['#ffd23b', '#ff4fd8', '#4ff0ff'])); ring(e.x, e.y, 50, 70, '#4ff0ff', 300); sound.sample('hit', 0.45); sound.boom(80, 0.05);
   if (!mine) return;
-  if (G.P.dynamite && !G.blasting) after(90, () => { G.blasting = true; blast(e.x, e.y, G.P.dynamite, 1.2 * dmgNow(), 0.5); G.blasting = false; }); // a blast's own victims don't blow up too
+  if (G.P.dynamite && !G.blasting) after(90, () => { G.blasting = true; blast(e.x, e.y, G.P.dynamite, 1.2 * dmgNow(), 0.5, G.P.dynamiteBurns); G.blasting = false; }); // a blast's own victims don't blow up too
 
   G.kills++; score(100 * (eraNo() + 1) * ROLES[e.role].score); charge(1);
   const roll = Math.random(), c = COIN_CHANCE * G.P.coinChance;
@@ -213,7 +214,7 @@ function bossDown() {
   after(1100, () => { for (let i = 0; i < (b.main ? 18 : 10); i++) drop('coin', b.x + rand(-50, 50), b.y + rand(-20, 30), { vx: rand(-130, 130), vy: rand(20, 190), vz: rand(200, 420) }); drop(b.main ? 'core' : 'coffee', b.x, b.y); after(2300, levelCleared); });
 }
 function levelCleared() {
-  if (G.over) return; G.vacuum = true; if (G.P.regen) G.hp = Math.min(G.P.maxHp, G.hp + G.P.regen);
+  if (G.over) return; G.vacuum = true; if (G.P.regen) G.hp = Math.min(G.P.maxHp, G.hp + G.P.regen); if (G.P.stageShield) G.shield = G.P.shieldMax;
   after(1500, () => { if (G.over) return; for (const p of [...G.picks]) take(p); G.vacuum = false; if (G.stage >= FINAL_STAGE) return endRun(true); openShop(); });
 }
 function take(p) {
@@ -245,6 +246,7 @@ function useItem() {
   else if (fx === 'broadside') { const n = G.P.broadside; for (let i = 0; i < n; i++) ball(-1 + 2 * i / (n - 1), 3 * dmgNow()); view.shake(0.6); sound.sample('blast', 0.9, 0.9, 0); }
   else if (fx === 'stampede') { const n = Math.round(HALF * 2 / 95); for (let i = 0; i < n; i++) G.bulls.push({ x: LO() + (i + 0.5) * HALF * 2 / n + rand(-14, 14), y: 960 + rand(0, 260), vy: -rand(560, 660), p: Math.random(), hit: new Set() }); view.shake(0.5); for (let i = 0; i < 8; i++) after(i * 150, () => sound.boom(110, 0.07)); }
   else if (fx === 'freeze') { G.frozenUntil = G.t + 5000; G.shots = []; G.marks = []; }
+  else if (SPECIALS[fx]) SPECIALS[fx]();
   else if (fx === 'invuln') { G.guardUntil = G.t + G.P.testudoMs; if (G.P.testudoShield) G.shield = G.P.shieldMax; }
 }
 
@@ -264,22 +266,23 @@ function step(dt) {
   if (!G.on) return;
 
   if (!m.gone) {
-    const k = keys, sp = P.moveSpeed * wide(0.35); if (k.x || k.y) aim(m.tx + k.x * sp * dt, m.ty + k.y * sp * dt);
+    const k = keys, sp = P.moveSpeed * wide(0.35) * (G.t < G.nitroUntil ? 2 : 1); if (G.t < G.nitroUntil && Math.random() < dt * 40) puff(m.x + rand(-12, 12), m.y + 26, 9, '#ff9a3a'); if (k.x || k.y) aim(m.tx + k.x * sp * dt, m.ty + k.y * sp * dt);
     const dx = m.tx - m.x, dy = m.ty - m.y, d = Math.hypot(dx, dy), s = sp * dt, ox = m.x; if (d > s) { m.x += dx / d * s; m.y += dy / d * s; } else { m.x = m.tx; m.y = m.ty; }
     const v = (m.x - ox) / Math.max(dt, 0.001); m.lean += (clamp(v / 330, -1, 1) - m.lean) * Math.min(1, dt * 12); m.p = (m.p + dt * (1.5 + Math.abs(v) / 420)) % 1; m.kick = Math.max(0, m.kick - dt * 9); m.shield = G.shield;
     const f = Math.floor(m.p * 2); if (f !== m.foot) { m.foot = f; puff(m.x + (f ? 9 : -9), m.y + 6, 7); }
     for (const w of G.partners) { const e = Math.min(1, dt * 8), wx = w.x; w.x += (clamp(m.x - 66, LO(), HI()) - w.x) * e; w.y += (m.y + 12 - w.y) * e; w.lean += (clamp((w.x - wx) / Math.max(dt, 0.001) / 330, -1, 1) - w.lean) * e; w.p = (w.p + dt * 1.7) % 1; w.kick = Math.max(0, w.kick - dt * 9); }
-    if (G.waveOn || G.boss?.ready) fire();
+    if (G.waveOn || G.boss?.ready) { fire(); gadgets(dt); }
   }
   if (G.shield < P.shieldMax) { if (G.t >= G.shieldAt) { G.shield++; G.shieldAt = G.t + P.shieldRecharge; hud(); sound.beep(700, 80, 0.03, 1200); } } else G.shieldAt = G.t + P.shieldRecharge;
   for (const e of G.foes) e.hitT -= dt * 1000;
   if (!G.frozen) { moveFoes(dt); moveBoss(dt); } else if (G.boss) { G.boss.flashT -= dt * 1000; if (G.boss.next < Infinity) G.boss.next += dt * 1000; if (G.boss.stream) G.boss.stream.next += dt * 1000; if (G.boss.dash) G.boss.dash.at += dt * 1000; if (!G.boss.ready) G.boss.born += dt * 1000; }
 
+  gadgetsMove(dt);
   for (const b of [...G.bolts]) {
     b.x += b.vx * dt; b.y += b.vy * dt;
     if (b.bounce > 0) { const side = b.x < LO() - 26 && b.vx < 0 || b.x > HI() + 26 && b.vx > 0, top = b.y < 6 && b.vy < 0; if (side) b.vx *= -1; if (top) b.vy *= -1; if (side || top) { b.bounce--; b.hit.clear(); sound.beep(1900, 20, 0.012); } }
     if (b.y > 1000 || b.y < -60 || b.x < LO() - 120 || b.x > HI() + 120) { drop1(G.bolts, b); continue; }
-    for (const e of G.boss?.ready ? [...G.foes, G.boss] : [...G.foes]) { const boss = e === G.boss; if (b.hit.has(e) || boss && (e.a ?? 1) < 0.4 || Math.hypot(b.x - e.x, b.y - e.y) > (boss ? HIT.boss : HIT[e.role]) + 5) continue; b.hit.add(e); if (b.blast) { drop1(G.bolts, b); blast(b.x, b.y, b.blast, b.dmg, G.P.cannonBossMult); break; } hurtFoe(e, b.dmg, b); if (b.pierce > 0) { b.pierce--; if (!b.arrow) b.dmg *= PIERCE_KEEP; } else { drop1(G.bolts, b); break; } }
+    for (const e of G.boss?.ready ? [...G.foes, G.boss] : [...G.foes]) { const boss = e === G.boss; if (b.hit.has(e) || boss && (e.a ?? 1) < 0.4 || Math.hypot(b.x - e.x, b.y - e.y) > (boss ? HIT.boss : HIT[e.role]) + 5) continue; b.hit.add(e); if (b.blast) { drop1(G.bolts, b); blast(b.x, b.y, b.blast, b.dmg, b.kind === 'myball' ? G.P.cannonBossMult : 1, b.burns); break; } hurtFoe(e, b.dmg, b); if (b.pierce > 0) { b.pierce--; if (!b.arrow && !b.keep) b.dmg *= PIERCE_KEEP; } else { drop1(G.bolts, b); break; } }
   }
   if (!G.frozen) for (const s of [...G.shots]) {
     s.x += s.vx * dt; s.y += s.vy * dt; if (s.fall) { s.z += s.vz * dt; if (s.z <= 30) { drop1(G.shots, s); if (s.mine) { s.mine(); continue; } for (let i = 0; i < 4; i++) puff(s.x, s.y, 11); ring(s.x, s.y, 4, s.big ? 90 : 60, '#ff7a9a', 260); for (let i = 0; i < (s.burst || 0); i++) shoot(s.x, s.y, land.shard ?? s.kind, s.sp, (i + 0.5) / s.burst * TAU); sound.beep(150, 60, 0.04, 60); if (!m.gone && Math.hypot(s.x - m.x, s.y - m.y) < (s.big ? 46 : 38) + HIT.vega * 0.5) hitMe(); } continue; }
@@ -287,7 +290,7 @@ function step(dt) {
   }
   for (const l of G.lanes) if (G.t >= l.at) { if (!l.hit) { l.hit = 1; view.shake(0.35); sound.boom(150, 0.08); } if (G.t < l.end && !m.gone && Math.abs(m.x - l.x) < l.w / 2 + HIT.vega - 6) hitMe(); }
   G.lanes = G.lanes.filter(l => G.t < l.end + 160);
-  for (const b of G.bulls) { b.y += b.vy * dt; b.p = (b.p + dt * 2.6) % 1; if (Math.random() < dt * 10) puff(b.x, b.y + 30, 14); for (const e of G.boss?.ready ? [...G.foes, G.boss] : [...G.foes]) if (!b.hit.has(e) && Math.hypot(e.x - b.x, e.y - b.y) < 40 + (e === G.boss ? HIT.boss : HIT[e.role])) { b.hit.add(e); hurtFoe(e, e === G.boss ? G.boss.maxHp * 0.035 : 8 * dmgNow()); } }
+  for (const b of G.bulls) { b.y += b.vy * dt; b.p = (b.p + dt * 2.6) % 1; if (Math.random() < dt * 10) puff(b.x, b.y + 30, 14); for (const e of G.boss?.ready ? [...G.foes, G.boss] : [...G.foes]) if (!b.hit.has(e) && Math.hypot(e.x - b.x, e.y - b.y) < 40 + (e === G.boss ? HIT.boss : HIT[e.role])) { b.hit.add(e); hurtFoe(e, e === G.boss ? G.boss.maxHp * 0.035 * Math.min(1.5, G.P.stampedeMult) : 8 * dmgNow() * G.P.stampedeMult); } }
   G.bulls = G.bulls.filter(b => b.y > -120);
   G.marks = G.marks.filter(k => G.t < k.born + k.life);
   for (const p of [...G.picks]) {

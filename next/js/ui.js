@@ -114,8 +114,8 @@ const resume = () => { sound.hush(false); show('play'); };
 $('start').onclick = begin; $('again').onclick = begin; $('toMenu').onclick = menu; $('quit').onclick = () => { sound.hush(false); menu(); }; $('resume').onclick = resume; $('pauseBtn').onclick = pause;
 $('item').onclick = e => { e.preventDefault(); useItem(); };
 for (const el of document.querySelectorAll('[name=diff]')) { el.checked = el.value === diff; el.onchange = () => { diff = el.value; store.set('diff', diff); }; }
-let startIn = store.get('from', ''); $('from').innerHTML = [{ id: '', name: 'Surprise me' }, ...OPEN].map(e => `<label><input type="radio" name="from" value="${e.id}">${e.name.replace('The ', '')}</label>`).join('');
-for (const el of document.querySelectorAll('[name=from]')) { el.checked = el.value === startIn; el.onchange = () => { startIn = el.value; store.set('from', startIn); }; }
+let startIn = store.get('from', ''); $('from').innerHTML = [{ id: '', name: 'Surprise me' }, ...OPEN].map(e => `<option value="${e.id}">${e.name}${e.year ? ', ' + e.year : ''}</option>`).join(''); $('from').value = WORLDS[startIn] ? startIn : (startIn = '');
+$('from').onchange = e => { startIn = e.target.value; store.set('from', startIn); };
 for (const [id, get, set] of [['sound', () => sound.on, v => sound.setOn(v)], ['music', () => sound.music, v => sound.setMusic(v)]]) for (const el of document.querySelectorAll(`[data-set=${id}]`)) { set(store.get(id, true)); el.checked = get(); el.onchange = () => { set(el.checked); store.set(id, el.checked); for (const o of document.querySelectorAll(`[data-set=${id}]`)) o.checked = el.checked; }; }
 
 // ---- controls: drag anywhere on a phone (Vega moves as far as your finger does, a bit more), or the mouse, or keys ----

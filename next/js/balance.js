@@ -29,6 +29,8 @@ gear('blaster', '+60% damage, but fire 10% slower, per tier.', p => { p.dmg += 0
 gear('deflector', 'A shield that blocks 1 hit and recharges in 8 s (7 s, then 6 s with tiers).', (p, l) => { if (l === 1) p.shieldMax += 1; p.shieldRecharge = 9000 - 1000 * l; });
 gear('ricochet', 'Shots bounce back off the kerbs and the top of the screen, once more per tier.');
 gear('dynamite', 'Enemies you take down blow up, hurting the ones nearby (but those don\'t blow up too). Bigger blasts with tiers.', (p, l) => { p.dynamite = 55 + 20 * l; });
+gear('shuriken', '2 throwing stars circle you (3, then 4 with tiers), cutting enemies. Each can knock away a shot, then needs a moment.');
+gear('blossom', 'Active, charges with 30 kills: razor petals cut every enemy on screen and wipe out their shots.');
 gear('broadside', 'Active, charges with 30 kills: fire 12 exploding cannonballs in a wide fan.');
 gear('remote', 'Active, charges with 60 kills: fast-forward past the current wave. Not on bosses.');
 combo('chainreaction', 'Dynamite blasts are 40% bigger.', p => { p.dynamite *= 1.4; });

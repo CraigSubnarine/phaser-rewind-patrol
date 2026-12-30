@@ -67,7 +67,8 @@ A new version in plain HTML and canvas 2D, no Phaser and no three.js. **All 11 t
 - The backpack keeps things where you put them (`packed`, `placed`, `turnPiece` in `game.js`; dragging, buying by dragging and turning on the card in `ui.js`).
 - `balance.js` retunes the gear and adds caps and a **power limit** that grows every level (`powerLimit`); past it, more damage gear does nothing, and the market says so. `node tools/balance.js` hunts for the strongest build at each level and fails if a boss could fall in under 5 s.
 - `node tools/playtest-next.js [rules|long|screens]`: bot runs, whole runs, and six screen sizes. Run the three parts side by side.
-- Not in it yet: bonus chases, seeds, daily patrol, saved runs, sign-in and leaderboards, the feedback flag.
+- `account.js`: the feedback flag (the shared `js/arcade.js`). Reports arrive as game `rewind-patrol`, with the wave, timeline and screen size added. supabase-js is kept in `next/js/vendor`.
+- Not in it yet: bonus chases, seeds, daily patrol, saved runs, sign-in and leaderboards.
 
 ## Your own sprites
 

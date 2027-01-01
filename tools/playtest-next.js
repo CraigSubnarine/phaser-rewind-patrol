@@ -78,6 +78,7 @@ function bot({ diff, until, god, from }) {
     });
     for (const [c, s] of r) ok(c, s);
     await p.evaluate(() => { goTo('mars'); G.coins = 90; G.packRows = 4; G.owned = { pilum: 1, rapid: 2, vest: 2, magnum: 3 }; G.spent = { pilum: 9, rapid: 9, vest: 9, magnum: 9 }; G.pack = packed(G.owned); refresh(); openShop({ offers: ['drill', 'pilum', 'vest', 'sneakers'].map(k => UPGRADE[k]) }); }); if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'bag.png'), fullPage: true });
+    const label = () => p.evaluate(() => document.querySelector('[data-buy="0"] .ov')?.textContent ?? ''), part1 = await label(); await p.evaluate(() => { G.owned.magnum = 3; G.owned.rapid = 3; G.owned.lucky = 3; G.owned.blaster = 3; G.pack = {}; refresh(); drawShop(); }); const full = await label(); ok(part1.startsWith('Fills') && full.startsWith('Power maxed'), `the card says when power is nearly or fully maxed ("${part1}" / "${full}")`); if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'label.png') });
     await p.evaluate(() => $('bag').scrollIntoView({ block: 'center' })); if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'bag2.png') }); await p.close();
   }
   if (!part || part === 'gear') { // gear that works by itself, burning, healing, homing, and what each special item does to a boss

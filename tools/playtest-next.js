@@ -1,5 +1,5 @@
 // Plays the rebuild (next/) in a headless browser. A bot dodges, shops at random and plays on; any page error fails.
-//   node tools/playtest-next.js [rules|worlds|gear|scenery|long|screens]      (NODE_PATH must reach playwright; SHOTS=dir saves pictures)
+//   node tools/playtest-next.js [rules|bag|worlds|gear|scenery|long|screens]      (NODE_PATH must reach playwright; SHOTS=dir saves pictures)
 const { chromium } = require('playwright'), path = require('path');
 const ROOT = path.join(__dirname, '..'), part = process.argv[2], bad = [];
 const ok = (c, s) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${s}`); if (!c) bad.push(s); };
@@ -59,13 +59,34 @@ function bot({ diff, until, god, from }) {
     }
     await p.close();
   }
+  if (!part || part === 'bag') { // tiers take more tiles, the bag stays small, carried gear sells everywhere, old saves still open
+    const p = await open(390, 844);
+    const r = await p.evaluate(() => {
+      const out = [], say = (c, s) => out.push([!!c, s]), sizes = id => [1, 2, 3].map(l => gearCells(id, l).length), gear = UPGRADES.filter(u => u.shape); newRun('normal');
+      say(gear.every(u => { const [a, b, c] = sizes(u.id); return b === a + 1 && c === b + 1; }), 'every tier takes one more tile');
+      say(gear.every(u => [2, 3].every(l => { G.packRows = 5; const was = packed({ [u.id]: l - 1 })[u.id], now = packed({ [u.id]: l }, { [u.id]: was })[u.id]; return was.every(q => overlaps([q], now)); })), 'an upgraded piece grows where it lies');
+      say(!UPGRADE.smart && COMBOS.every(c => c.needs.every(id => UPGRADE[id])), 'no homing shots, and every combo can still be made');
+      G.packRows = 3; G.owned = { vest: 3, plate: 2 }; G.pack = packed(G.owned); say(G.pack && !packed({ vest: 3, plate: 3, magnum: 1 }, G.pack), 'a full bag says no');
+      goTo('mars'); G.owned = { pilum: 1, aquila: 3 }; let seen = 0, wrong = 0; for (let i = 0; i < 400; i++) { const o = rollOffers(); if (o.length !== 4 || new Set(o).size !== 4) wrong++; if (o.some(u => u.id === 'pilum')) seen++; if (o.some(u => u.id === 'aquila' || u.era && u.era !== 'mars' && u.id !== 'pilum')) wrong++; }
+      say(seen > 120 && seen < 280 && !wrong, `gear from Rome can be upgraded on Mars (${seen} of 400 shops, ${wrong} wrong)`);
+      // a run saved before this change: small tier III pieces, homing shots, a 7-row bag
+      const owned = { rapid: 3, barrel: 3, vest: 2, smart: 2, magnum: 3 }, pack = { rapid: [[0, 0], [0, 1]], barrel: [[1, 0], [2, 0]], vest: [[1, 1], [2, 1], [1, 2], [2, 2]], smart: [[3, 0]], magnum: [[3, 1]] };
+      store.set('run', { v: 1, diffId: 'normal', route: G.route, stage: 20, score: 9, coins: 10, owned, pack, packRows: 3, spent: { rapid: 9, barrel: 9, vest: 9, smart: 40, magnum: 9 }, hp: 2, shield: 0, charge: 0, kills: 0, lost: 0, shop: { offers: ['smart', 'vest', 'lucky', 'map'], sold: [], turn: [0, 0, 0, 0], rolls: 0, heals: 0 } });
+      continueRun(); const cs = Object.values(G.pack).flat().map(String);
+      say(screen === 'shop' && G.coins === 50 && !G.owned.smart && shop.offers.length === 4 && new Set(shop.offers).size === 4 && Object.entries(G.owned).every(([id, l]) => G.pack[id].length === gearCells(id, l).length) && new Set(cs).size === cs.length, `an old saved run opens, refunds homing shots and refits the bag (${G.packRows} rows)`);
+      return out;
+    });
+    for (const [c, s] of r) ok(c, s);
+    await p.evaluate(() => { goTo('mars'); G.coins = 90; G.packRows = 4; G.owned = { pilum: 1, rapid: 2, vest: 2, magnum: 3 }; G.spent = { pilum: 9, rapid: 9, vest: 9, magnum: 9 }; G.pack = packed(G.owned); refresh(); openShop({ offers: ['drill', 'pilum', 'vest', 'sneakers'].map(k => UPGRADE[k]) }); }); if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'bag.png'), fullPage: true });
+    await p.evaluate(() => $('bag').scrollIntoView({ block: 'center' })); if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'bag2.png') }); await p.close();
+  }
   if (!part || part === 'gear') { // gear that works by itself, burning, healing, homing, and what each special item does to a boss
     const p = await open(1280, 720), r = await p.evaluate(() => {
       const out = [], say = (c, s) => out.push([!!c, s]), rnd = Math.random;
       const boss = (own, t = 8, o = {}) => { Math.random = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(9); newRun('normal', 'rome'); show('play'); G.timers = []; startStage(5); G.foes = []; for (let i = 0; i < 400 && !G.boss?.ready; i++) { G.invulnUntil = 1e12; step(1 / 60); } G.owned = own; refresh(); G.me.gear = own; const b = G.boss; b.maxHp = b.hp = 5000; b.next = 1e12; b.dash = null; G.bolts = []; for (let i = 0; i < t * 60; i++) { G.invulnUntil = 1e12; G.shots = G.shots.filter(s => s.mine); b.x = G.me.x = G.me.tx = 300; b.a = 1; b.jumpAt = 1e12; if (o.noGun) G.nextFire = 1e12; if (o.use && i === 5) { G.charge = 999; useItem(); } step(1 / 60); if (i % 30 === 0) view.draw(G, 1 / 60); } Math.random = rnd; return b.maxHp - b.hp; };
       const gun = boss({}), quiet = boss({}, 8, { noGun: true }); say(gun > 15 && quiet === 0, `plain pistol does ${gun.toFixed(0)} to a boss in 8 s, and nothing when it's off`);
       for (const id of ['cannon', 'shuriken', 'axes', 'boomerang', 'drone', 'molotov', 'drill', 'torpedo']) { const d = id === 'cannon' ? boss({ cannon: 1 }) - gun : boss({ [id]: 1 }, 8, { noGun: true }); say(id === 'shuriken' ? d === 0 : d > 3 && d < gun * 2.4, `${id} alone does ${d.toFixed(0)}${id === 'shuriken' ? ' from afar (it needs to touch)' : ''}`); }
-      for (const id of ['fire', 'smart', 'cyberarm', 'blaster']) { const d = boss({ [id]: 1 }); say(d > gun * (id === 'smart' ? 0.95 : 1.05), `${id}: ${d.toFixed(0)} against ${gun.toFixed(0)} without`); }
+      for (const id of ['fire', 'cyberarm', 'blaster']) { const d = boss({ [id]: 1 }); say(d > gun * 1.05, `${id}: ${d.toFixed(0)} against ${gun.toFixed(0)} without`); }
       for (const u of UPGRADES.filter(u => u.active && u.era)) { const d = boss({ [u.id]: 1 }, 5, { use: true, noGun: true }) / 5000; if (u.id === 'broadside') { say(d > 0, `broadside does ${d * 5000 | 0} to a boss`); continue; } say(u.active.effect === 'invuln' || u.active.effect === 'nitro' ? d === 0 : d > 0.03 && d < 0.17, `${u.id} takes ${(d * 100).toFixed(0)}% of a boss`); }
       const set = own => { newRun('normal', 'rome'); show('play'); G.timers = []; startStage(1); G.foes = []; G.left = 9; G.owned = own; refresh(); };
       set({ shuriken: 1 }); foe(G.me.x + G.P.orbitRadius, G.me.y - 10, 'H', { mode: 'still' }); const h = G.foes[0].hp; for (let i = 0; i < 240; i++) { G.invulnUntil = 1e12; G.nextFire = 1e12; step(1 / 60); } say(!G.foes.length || G.foes[0].hp < h, 'shuriken cut a soldier who comes close');
@@ -122,7 +143,7 @@ function bot({ diff, until, god, from }) {
     await bring(0, 2, 2, { shot: 'bring' }); ok(await p.evaluate(() => { const c = G.pack.pilum; return G.owned.pilum === 1 && c?.length === 3 && c.every(q => q[1] === 2); }), `${n}: a turned card dragged in lands flat on the bottom row`);
     await bring(1, 1, 0, { turn: true }); ok(await p.evaluate(() => G.owned.aquila === 1 && G.pack.aquila.every(q => q[1] === G.pack.aquila[0][1])), `${n}: turning it while holding it works`);
     await bring(3, 1, 1); ok(await p.evaluate(() => G.owned.testudo === 1), `${n}: an item can be dragged in too`);
-    await p.evaluate(() => { Object.assign(shop, { sold: new Set() }); drawShop(); }); await bring(0, 0, 0); ok(await p.evaluate(() => G.owned.pilum === 2 && G.pack.pilum.length === 3 && G.pack.pilum.every(q => q[1] === 2)), `${n}: an upgrade dragged in leaves the piece where it was`);
+    await p.evaluate(() => { Object.assign(shop, { sold: new Set() }); drawShop(); }); await bring(0, 0, 0); ok(await p.evaluate(() => G.owned.pilum === 2 && G.pack.pilum.length === 4 && G.pack.pilum.filter(q => q[1] === 2).length === 3), `${n}: an upgrade dragged in grows the piece by a tile where it lies`);
     await p.waitForTimeout(400); await card(2).locator('.pr').click(); ok(await p.evaluate(() => G.owned.scutum === 1), `${n}: tapping the price still buys`);
     await p.evaluate(() => { shop.sel = null; drawShop(); }); await p.locator('[data-piece=scutum]').press('Enter'); ok(await p.evaluate(() => shop.sel === 'scutum'), `${n}: pieces can be picked from the keyboard`);
     await p.evaluate(() => { show('play'); newRun('normal'); G.hp = 1; G.invulnUntil = 0; hitMe(); }); await p.waitForFunction(() => screen === 'end', null, { timeout: 8000 }).catch(() => {}); await seen('#again'); await shot('end'); await p.click('#again'); await p.waitForTimeout(400);

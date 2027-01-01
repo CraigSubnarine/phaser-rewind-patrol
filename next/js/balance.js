@@ -45,6 +45,20 @@ combo('scrapyard', 'Coins are worth 25% more.', p => { p.coinMult += 0.25; });
 combo('overclock', 'Fire 20% faster again.', p => { p.rate += 0.2; });
 combo('fortress', 'The shield recharges 25% faster.', p => { p.shieldRecharge *= 0.75; });
 
+// Smart Rounds (homing shots) are out: shots that find their own target took the aiming out of the game.
+// Its two combos pair with other gear instead. The classic game still has it.
+UPGRADES.splice(UPGRADES.indexOf(UPGRADE.smart), 1); delete UPGRADE.smart;
+COMBOS.find(c => c.id === 'torpedobay').needs = ['torpedo', 'cannon'];
+COMBOS.find(c => c.id === 'droneswarm').needs = ['drone', 'cyberarm'];
+
+// The backpack stays small (12 tiles, 20 at most), and gear takes one more tile with each tier. Every shape holds
+// the one before it, so an upgraded piece can grow where it lies.
+const BAG_ROWS = 5; // it gains a row after the 2nd and 4th timelines
+const L4 = ['#.', '#.', '##'], P5 = ['#.', '##', '##'];
+const TIER_SHAPES = { one: [SHAPES.one, SHAPES.tall, SHAPES.ell], tall: [SHAPES.tall, SHAPES.long, L4], wide: [SHAPES.wide, SHAPES.ell, SHAPES.big],
+  long: [SHAPES.long, L4, P5], ell: [SHAPES.ell, SHAPES.big, P5], big: [SHAPES.big, P5, ['##', '##', '##']] };
+const gearCells = (id, tier = 1) => cellsOf(TIER_SHAPES[UPGRADE[id].shape][Math.min(tier, MAX_LEVEL) - 1]);
+
 // Everything a build can do each second to one target at its very best, in units of Vega's bare pistol (1).
 function powerOf(P) {
   const cond = 1 + Math.max(P.fullHpDmg, P.lowHpDmg), dmg = P.dmg * cond, per = ms => BASE_STATS.fireDelay / ms;

@@ -208,7 +208,7 @@ function bossDown() {
   const b = G.boss; G.boss = null; G.dying = b; b.hurtT = 9999; b.dash = null; G.shots = []; G.marks = []; G.lanes = []; G.say = null; bossHud();
   G.fallen.push({ x: b.x, y: b.y, z: 0, vx: 0, vy: 0, vz: 0, rot: 0, spin: 0, a: 1, age: 0, slow: true, sh: view.bossPic(b) });
   for (const e of [...G.foes]) killFoe(e, false);
-  score((b.main ? 5000 : 2500) * (eraNo() + 1)); if (b.main) G.packRows = Math.min(BACKPACK.maxRows, G.packRows + 1);
+  score((b.main ? 5000 : 2500) * (eraNo() + 1)); if (b.main && eraNo() % 2 && G.packRows < BAG_ROWS) G.packRows++;
   view.shake(1.2); sound.sample('blast', 1, 0.6, 0); sound.play(null);
   for (let i = 0; i < 8; i++) after(i * 130, () => { const x = b.x + rand(-60, 60), y = b.y + rand(-10, 20); sparks(x, y, rand(30, 220), 14, pick(['#ffd23b', '#ff7a2a', '#ff4fd8'])); ring(x, y, rand(40, 200), 130, '#ffb040'); sound.boom(220, 0.12); });
   after(1100, () => { for (let i = 0; i < (b.main ? 18 : 10); i++) drop('coin', b.x + rand(-50, 50), b.y + rand(-20, 30), { vx: rand(-130, 130), vy: rand(20, 190), vz: rand(200, 420) }); drop(b.main ? 'core' : 'coffee', b.x, b.y); after(2300, levelCleared); });
@@ -304,14 +304,24 @@ function step(dt) {
 const aim = (x, y) => { if (G.me) { G.me.tx = clamp(x, LO() - 2, HI() + 2); G.me.ty = clamp(y, 460, 862); } };
 
 // ---- the shop's stock ----
-const stock = () => UPGRADES.filter(u => !u.era || u.era === E.id); // each timeline sells its own gear
-function rollOffers() { const open = stock().filter(u => (G.owned[u.id] || 0) < u.max), mixUp = a => a.map(u => [Math.random(), u]).sort((a, b) => a[0] - b[0]).map(x => x[1]), local = mixUp(open.filter(u => u.era)).slice(0, 2); return [...local, ...mixUp(open.filter(u => !u.era)).slice(0, 4 - local.length)]; }
+// Each timeline sells its own gear (up to 2 cards). Gear you carry from other timelines can be upgraded anywhere: one
+// such card comes up half the time. General gear fills the rest.
+function rollOffers() {
+  const open = UPGRADES.filter(u => (G.owned[u.id] || 0) < u.max), mixUp = a => a.map(u => [Math.random(), u]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  const local = mixUp(open.filter(u => u.era === E.id)).slice(0, 2), carried = Math.random() < 0.5 ? mixUp(open.filter(u => u.era && u.era !== E.id && G.owned[u.id])).slice(0, 1) : [];
+  return [...local, ...carried, ...mixUp(open.filter(u => !u.era))].slice(0, 4);
+}
 // The backpack keeps the places you gave things. G.pack = { id: [[x, y], ...] }
-const shapeOfGear = id => cellsOf(SHAPES[UPGRADE[id].shape]), overlaps = (a, b) => a.some(([x, y]) => b.some(c => c[0] === x && c[1] === y));
+const shapeOfGear = (id, tier = G.owned[id]) => gearCells(id, tier), overlaps = (a, b) => a.some(([x, y]) => b.some(c => c[0] === x && c[1] === y));
 const inBag = cells => cells.every(([x, y]) => x >= 0 && y >= 0 && x < BACKPACK.w && y < G.packRows);
+const everywhere = cells => turns(cells).flatMap(t => Array.from({ length: G.packRows * BACKPACK.w }, (_, i) => t.map(([x, y]) => [x + i % BACKPACK.w, y + Math.floor(i / BACKPACK.w)]))).filter(inBag);
 // Everything in `owned` packed: what's in `keep` stays put and the rest fits round it; failing that, all of it is repacked.
 function packed(owned, keep = {}) {
-  const ids = Object.keys(owned).filter(id => UPGRADE[id].shape), stay = Object.fromEntries(ids.filter(id => keep[id]).map(id => [id, keep[id]])), piece = id => ({ id, cells: shapeOfGear(id) });
+  const ids = Object.keys(owned).filter(id => UPGRADE[id].shape), piece = id => ({ id, cells: shapeOfGear(id, owned[id]) }), kept = ids.filter(id => keep[id]), stay = Object.fromEntries(kept.map(id => [id, keep[id]]));
+  for (const id of kept) { // a new tier is a tile bigger: it grows where it lies if there's room, or else finds a new place
+    const { cells } = piece(id); if (cells.length === keep[id].length) continue; delete stay[id]; const full = Object.values(stay).flat();
+    const at = everywhere(cells).find(c => keep[id].every(q => overlaps([q], c)) && !overlaps(c, full)); if (at) stay[id] = at;
+  }
   const rest = pack(ids.filter(id => !stay[id]).map(piece), BACKPACK.w, G.packRows, Object.values(stay).flat());
   return rest ? { ...stay, ...rest } : pack(ids.map(piece), BACKPACK.w, G.packRows);
 }
@@ -342,4 +352,4 @@ function buy(u, at) { // at: the pack to end up with, if it was dragged in
   const p = at ?? packed(next, G.pack); if (!p) return 'room';
   G.coins -= cost; G.spent[u.id] = (G.spent[u.id] || 0) + cost; G.owned = G.me.gear = next; G.pack = p; const fresh = refresh(); if (u.heal) G.hp = Math.min(G.P.maxHp, G.hp + u.heal); return fresh;
 }
-function sell(id) { G.coins += Math.floor(G.spent[id] / 2); delete G.spent[id]; const next = { ...G.owned }; delete next[id]; G.owned = G.me.gear = next; G.pack = packed(next, G.pack) ?? {}; if (UPGRADE[id].active) G.charge = 0; refresh(); }
+function sell(id) { G.coins += Math.floor(G.spent[id] / 2); delete G.spent[id]; const next = { ...G.owned }; delete next[id]; G.owned = G.me.gear = next; G.pack = packed(next, G.pack) ?? Object.fromEntries(Object.entries(G.pack).filter(([o]) => o !== id)); if (UPGRADE[id].active) G.charge = 0; refresh(); }
